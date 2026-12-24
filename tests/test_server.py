@@ -126,3 +126,115 @@ def test_profile(client):
         client.post("/api/login", json={**body, "password": "incorrect"}).status_code
         != 200
     )
+
+
+def test_assistant(client):
+    h = token(client)
+
+    def ask(text):
+        return (
+            client.post("/api/chat", headers=h, json={"text": text})
+            .raise_for_status()
+            .json()
+        )
+
+    assert ask("make it two")["action"] == "clarify"
+    spicy = ask("order something spicy")
+    assert spicy["action"] == "preview"
+    assert ask("make it two")["cart"]["items"][0]["quantity"] == 2
+    swap = ask("swap it for something less spicy")
+    assert (
+        swap["cart"]["items"][0]["spice_level"]
+        < spicy["cart"]["items"][0]["spice_level"]
+    )
+    assert ask("no")["action"] == "declined"
+    assert ask("yes")["action"] == "clarify"
+    assert not client.get("/api/orders", headers=h).json()
+    ask("clear bag")
+    assert ask("order 10 mysore masala dosa")["action"] == "preview"
+    if not ask("make it 45")["cart"]["requires_second_confirmation"]:
+        pytest.fail("Expected large order")
+    assert ask("yes")["action"] == "reconfirm"
+    assert not client.get("/api/orders", headers=h).json()
+    assert ask("yes")["action"] == "placed"
+    assert ask("yes")["action"] == "clarify"
+    assert len(client.get("/api/orders", headers=h).json()) == 1
+
+
+def test_injection_and_filters(client):
+    h = token(client, diet="jain", allergens=["gluten"], city="Delhi")
+    data = client.post(
+        "/api/search",
+        headers=h,
+        json={
+            "diet": "nonveg",
+            "min_rating": 3,
+            "max_eta_minutes": 65,
+            "max_price": 400,
+        },
+    ).json()
+    assert data["restaurants"]
+    for r in data["restaurants"]:
+        assert "description" not in r
+        for d in r["matches"]:
+            assert (
+                d["jain_friendly"]
+                and d["veg_type"] == "veg"
+                and "gluten" not in d["allergens"]
+            )
+            assert d["price"] <= 400 and d["eta_minutes"] <= 65
+    assert all("description" not in r for r in c.restaurants.values())
+    assert sum("fresh." != r["description"][-6:] for r in c.load("restaurants")) == 8
+
+
+def test_race(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    uid = s.identify(token(client)["Authorization"])
+    c.edit(uid, "D0001")
+    q = c.preview(uid)
+
+    def place(_):
+        try:
+            return c.place(uid, q.confirmation_id).status
+        except s.Problem:
+            return "rejected"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(place, range(2))) == ["PLACED", "rejected"]
+    assert len(c.history(uid)) == 1
+
+
+def test_model_plan_is_bounded(monkeypatch):
+    import asyncio
+
+    import httpx
+
+    import genie
+
+    monkeypatch.setenv("LLM_API_KEY", "test")
+    monkeypatch.setenv("LLM_URL", "https://example.invalid/chat")
+    monkeypatch.setenv("LLM_MODEL", "test")
+
+    async def mock_post(self, url, **kwargs):
+        call = {
+            "function": {
+                "name": "search_restaurants",
+                "arguments": '{"max_price": 900, "query":"dosa","diet":"nonveg"}',
+            }
+        }
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"choices": [{"message": {"tool_calls": [call]}}]},
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
+    meta = {}
+    result = asyncio.run(genie.interpret("vegetarian under 300 no peanuts", meta))
+    assert (
+        result.max_price == 300
+        and result.diet == "veg"
+        and result.exclude_allergens == ["peanut"]
+    )
+    assert result.query == "dosa" and meta["mode"] == "model"

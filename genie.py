@@ -1,0 +1,472 @@
+"""A bounded planner. Only the consent state machine can invoke place_order."""
+
+import asyncio
+import json
+import os
+import re
+from typing import get_args
+
+import httpx
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+from pydantic import BaseModel, Field, ValidationError
+
+import commerce as c
+import store as s
+
+
+class Message(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
+def number(text, pattern):
+    m = re.search(pattern, text)
+    if not m:
+        return None
+    return {"one": 1, "two": 2, "three": 3, "four": 4, "do": 2, "ek": 1, "teen": 3}.get(
+        m[1], int(m[1]) if m[1].isdigit() else None
+    )
+
+
+def parse(text):
+    t = (
+        text.replace("non-veg", "nonveg")
+        .replace("non veg", "nonveg")
+        .replace("biryanis", "biryani")
+        .replace("bangalore", "bengaluru")
+    )
+    t = re.sub(r"(\d+)\s*(?:ke andar|se kam|tak)", r"under \1", t)
+    cap = number(
+        t,
+        r"(?:under|below|within|budget(?: of)?|max(?:imum)?|up to|less than)\s*(?:rs\.?|₹)?\s*(\d+)(?!\d|\s*min)",
+    )
+    eta = number(t, r"(\d+)\s*min")
+    qty = number(
+        t,
+        r"(?:^|order |get |add |for |make (?:it|that) |send |want )(one|two|three|four|ek|do|teen|\d+)\b(?!\s*min)",
+    )
+    f = c.Filters(max_price=cap, max_eta_minutes=eta, quantity=qty or 1)
+    if re.search(r"\bjain\b", t):
+        f.diet = "jain"
+    elif re.search(r"\bveg(?:etarian)?\b", t):
+        f.diet = "veg"
+    elif "eggetarian" in t:
+        f.diet = "eggetarian"
+    if re.search(r"less spicy|mild|not spicy|kam teekha", t):
+        f.max_spice = 2
+    elif re.search(r"spicy|teekha|teekhi|tikha", t):
+        f.min_spice = 4
+    for a in get_args(s.Allergy):
+        term = a.replace("_", "[ _-]")
+        if re.search(
+            r"(?:no |without |allergic to |avoid |exclude |free of )[^,.]{0,44}\b"
+            + term
+            + r"s?\b|\b"
+            + term
+            + r"s?[- ]free",
+            t,
+        ):
+            f.exclude_allergens.append(a)
+    if re.search(r"\b(no nuts|nut[- ]free|without nuts)\b", t):
+        f.exclude_allergens += ["peanut", "tree_nut"]
+    if (
+        re.search(r"\b(?:allerg\w*|without|avoid|free of|no)\b", t)
+        and not f.exclude_allergens
+    ):
+        raise s.Problem(
+            "I couldn't verify that exclusion. Which supported allergen should I filter out?"
+        )
+    named = re.search(r"\bfrom (.+?)(?:,|$)", t)
+    if named:
+        f.query = named[1]
+        return f
+    base = t.split(" for something ")[-1] if "swap" in t else t
+    for cuisine in sorted(
+        {r["cuisine"].lower() for r in c.restaurants.values()}, key=len, reverse=True
+    ):
+        if cuisine == "biryani":
+            continue
+        if cuisine.rstrip("s") in base:
+            f.cuisine = cuisine
+            base = base.replace(cuisine.rstrip("s"), "")
+            break
+    if re.search(r"\bsweet\b|meetha", base):
+        f.cuisine = "Desserts"
+    if "light" in base:
+        f.cuisine = "Healthy"
+    food_words = {
+        w.lower() for d in c.dishes.values() for w in d["name"].split(" (")[0].split()
+    } - {"veg"}
+    tokens = re.findall("[a-z]+", base)
+    f.query = " ".join(
+        w for w in tokens if w in food_words and w not in f.exclude_allergens
+    )
+    unknown = re.search(
+        r"\b(pizza|burger|sushi|tacos?|pasta|momos?|sandwich|ice cream|coffee|tea|vegan)\b",
+        base,
+    )
+    if unknown:
+        f.query = unknown[0]
+    return f
+
+
+async def interpret(text, meta):
+    """Optional tool-calling model for richer phrasing. No IDs, tools with side effects, or profile data sent."""
+    local = parse(text)
+    key = os.getenv("LLM_API_KEY")
+    url = os.getenv("LLM_URL")
+    model = os.getenv("LLM_MODEL")
+    if not (key and model and url):
+        return local
+    payload = {
+        "model": model,
+        "messages": [
+            {
+                "role": "system",
+                "content": "Translate this food request to search filters. Query is just dish keywords, no adjectives, quantity or city. Use empty query for general searches. Cuisines: Healthy, Biryani, Desserts, Chinese, North Indian, South Indian, Seafood, Street Food. Do not invent constraints. For vague messages leave filters empty.",
+            },
+            {"role": "user", "content": text},
+        ],
+        "tools": [
+            {
+                "type": "function",
+                "function": {
+                    "name": "search_restaurants",
+                    "description": "Find matching dishes",
+                    "parameters": c.Filters.model_json_schema(),
+                },
+            }
+        ],
+        "tool_choice": {"type": "function", "function": {"name": "search_restaurants"}},
+    }
+    try:
+        async with httpx.AsyncClient(timeout=8) as client:
+            reply = await client.post(
+                url, headers={"Authorization": "Bearer " + key}, json=payload
+            )
+            data = reply.raise_for_status().json()
+        meta.update(mode="model", usage=data.get("usage", {}))
+        call = data["choices"][0]["message"]["tool_calls"][0]["function"]
+        if call["name"] != "search_restaurants":
+            raise ValueError()
+        plan = c.Filters.model_validate_json(call["arguments"])
+        # Explicit local constraints take priority over inferred fields.
+        merged = {**plan.model_dump(), **local.model_dump(exclude_defaults=True)}
+        merged["exclude_allergens"] = sorted(
+            set(plan.exclude_allergens + local.exclude_allergens)
+        )
+        return c.Filters.model_validate(merged)
+    except (httpx.HTTPError, KeyError, TypeError, ValueError, IndexError):
+        meta["mode"] = "fallback"
+        return local
+
+
+def summary(q):
+    lines = ", ".join(f"{d['quantity']} × {d['name']}" for d in q["items"])
+    return f"{lines} from {q['restaurant']} · ₹{q['total']} total · {q['eta_minutes']} min to {q['address']}."
+
+
+async def respond(uid, text, state, tool, meta):
+    t = text.strip().casefold().strip(".!? ")
+
+    def answer(action, message, **extra):
+        return {"action": action, "message": message, **extra}
+
+    async def review():
+        state.pop("options", None)
+        q = await tool("preview_order")
+        state.update(
+            quote=q["confirmation_id"],
+            high=q["requires_second_confirmation"],
+            again=False,
+        )
+        return answer(
+            "preview",
+            summary(q) + " Place this order? Say yes to confirm.",
+            cart={k: v for k, v in q.items() if k != "confirmation_id"},
+        )
+
+    if t in ("yes", "yes please", "confirm", "place order", "haan", "ha", "place it"):
+        if not state.get("quote"):
+            return answer(
+                "clarify",
+                "I need a current preview first. Would you like to review your bag?",
+            )
+        if state["high"] and not state["again"]:
+            state["again"] = True
+            return answer(
+                "reconfirm",
+                "This order exceeds ₹2,000. Please say yes again to approve the higher amount.",
+            )
+        q = state.pop("quote")
+        order = await tool(
+            "place_order", confirmation_id=q, confirm_high_value=state["again"]
+        )
+        state.clear()
+        return answer(
+            "placed",
+            f"Order {order['order_id']} placed. I'll follow its progress here.",
+            order=order,
+        )
+    state.pop("quote", None)
+    if t in ("no", "nope", "nah", "nahi", "stop"):
+        return answer("declined", "Nothing placed. Your bag is saved for edits.")
+    if t in ("clear", "clear cart", "clear bag", "empty bag"):
+        state.clear()
+        return answer("cleared", "Your bag is empty.", cart=await tool("clear_cart"))
+    if t.startswith(("track", "cancel order", "cancel my order", "status")):
+        orders = c.history(uid)
+        if not orders:
+            return answer(
+                "clarify", "There are no orders yet. What would you like to try?"
+            )
+        oid = re.search(r"tg-[a-f0-9]+", t)
+        order = await tool(
+            "cancel_order" if t.startswith("cancel") else "track_order",
+            order_id=oid[0].upper() if oid else orders[0].order_id,
+        )
+        return answer(
+            "status",
+            f"{order['order_id']} · {order['status'].replace('_', ' ').lower()}",
+            order=order,
+        )
+    bag = await tool("view_cart")
+    items = bag["items"]
+    if t in (
+        "preview",
+        "review",
+        "review bag",
+        "checkout",
+        "show cart",
+        "view cart",
+        "review my bag",
+    ):
+        return await review()
+    if t in ("my usual", "the usual", "reorder", "usual"):
+        past = [o for o in c.history(uid) if o.status != "CANCELLED"]
+        if not past:
+            return answer(
+                "clarify",
+                "I haven't seen a previous order yet. Which dish would you like?",
+            )
+        if items or len(past[0].items) != 1:
+            return answer(
+                "clarify",
+                "Quick reorder needs an empty bag and a single previous dish. What should I add?",
+            )
+        d = past[0].items[0]
+        await tool("add_to_cart", dish_id=d.id, quantity=d.quantity)
+        return await review()
+    direct = re.fullmatch(r"set (d\d{4}) to (\d{1,2})", t)
+    if direct:
+        did = direct[1].upper()
+        if not any(d["id"] == did for d in items):
+            raise s.Problem("That dish is no longer in your bag.")
+        updated = await tool(
+            "update_cart",
+            dish_id=did,
+            quantity=int(direct[2]),
+            max_total=state.get("limit"),
+        )
+        if not updated["items"]:
+            state.clear()
+            return answer("cleared", "Your bag is empty.")
+        return await review()
+    change = re.fullmatch(
+        r"(?:make (?:it|that)|change (?:it )?to)\s+(\d+|one|two|three|four)", t
+    )
+    if change:
+        if len(items) != 1:
+            return answer("clarify", "Which dish should I change the quantity for?")
+        await tool(
+            "update_cart",
+            dish_id=items[0]["id"],
+            quantity=number(t, r"(?:it |that |to )(\w+)"),
+            max_total=state.get("limit"),
+        )
+        return await review()
+    pick = re.fullmatch(r"(?:add|choose|option) (\d+)", t)
+    if pick:
+        options = state.get("options", [])
+        if not 1 <= int(pick[1]) <= len(options):
+            return answer("clarify", "Which dish would you like me to search for?")
+        d = options[int(pick[1]) - 1]
+        await tool(
+            "add_to_cart",
+            dish_id=d["id"],
+            quantity=d["quantity"],
+            max_total=state.get("limit"),
+        )
+        return await review()
+    f = await interpret(t, meta)
+    if (
+        not f.query
+        and not f.cuisine
+        and f.min_spice == 1
+        and f.max_spice == 5
+        and not (
+            f.max_price
+            or f.diet
+            or f.max_eta_minutes
+            or re.search(r"lunch|dinner|breakfast|recommend|surprise|khaana", t)
+        )
+    ):
+        return answer(
+            "clarify", "What kind of food sounds good, or what’s your budget?"
+        )
+    swap = bool(re.search(r"swap|replace|less spicy|milder", t))
+    if swap:
+        candidates = [
+            d
+            for d in items
+            if d["name"].split(" (")[0].lower() in t
+            or any(w in t.split() for w in d["name"].lower().split() if len(w) > 3)
+        ]
+        if len(items) == 1:
+            candidates = items
+        if len(candidates) != 1:
+            return answer("clarify", "Which item in your bag should I replace?")
+        old = candidates[0]
+        f.quantity = old["quantity"]
+        if "less spicy" in t or "milder" in t:
+            f.query = ""
+            f.max_spice = old["spice_level"] - 1
+            if f.max_spice < 1:
+                return answer(
+                    "refused", "That dish is already at the lowest spice level."
+                )
+        elif " for " in t or " with " in t:
+            f.query = parse(re.split(" for | with ", t)[-1]).query
+    if items and (not swap or len(items) > 1):
+        f.restaurant_id = items[0]["restaurant_id"]
+    if not items:
+        state.pop("limit", None)
+        state.pop("exclusions", None)
+        state.pop("diet", None)
+    f.exclude_allergens = sorted(set(state.get("exclusions", []) + f.exclude_allergens))
+    state["exclusions"] = f.exclude_allergens
+    if state.get("diet"):
+        order = [None, "nonveg", "eggetarian", "veg", "jain"]
+        f.diet = max((f.diet, state["diet"]), key=order.index)
+    state["diet"] = f.diet
+    limits = [x for x in (state.get("limit"), f.max_price) if x]
+    limit = min(limits) if limits else None
+    state.update(limit=limit, options=[])
+    if limit:
+        remaining = (
+            limit - bag["total"] + (old["quantity"] * old["price"] if swap else 0)
+        )
+        if remaining < 1:
+            raise s.Problem("Your bag uses the whole budget.")
+        f.max_price = remaining
+    found = await tool("search_restaurants", **f.model_dump(exclude_none=True))
+    options = [
+        {**d, "restaurant": r["name"]}
+        for r in found["restaurants"]
+        for d in r["matches"]
+        if not swap or d["id"] != old["id"]
+    ]
+    options.sort(key=lambda d: c.rank(c.Dish(**d)), reverse=True)
+    if not options:
+        reason = f"I couldn't find {f.query or f.cuisine or 'a dish'} matching your city, preferences and limits."
+        if f.quantity > 1:
+            reason += f" That's for {f.quantity} portions. Above ₹2,000 I’ll ask for a second yes."
+        if not swap and (f.query or f.cuisine) and f.query != "vegan":
+            alternate = await tool(
+                "search_restaurants",
+                **{**f.model_dump(exclude_none=True), "query": "", "cuisine": ""},
+            )
+            choices = [
+                {**r["matches"][0], "restaurant": r["name"]}
+                for r in alternate["restaurants"][:2]
+            ]
+            if choices:
+                state["options"] = choices
+                return answer(
+                    "refused",
+                    reason
+                    + " Nothing added. Would you like one of these alternatives?",
+                    options=choices,
+                )
+        return answer("refused", reason + " Would you like to try a different dish?")
+    if (
+        re.search(r"\b(show|list|find|search|suggest|recommend|options|browse)\b", t)
+        and not swap
+    ):
+        state["options"] = options[:4]
+        return answer(
+            "options",
+            "Here are my top matches. Pick a dish to add it.",
+            options=options[:4],
+        )
+    d = options[0]
+    if swap:
+        await tool(
+            "update_cart",
+            dish_id=d["id"],
+            quantity=d["quantity"],
+            replace_id=old["id"],
+            max_total=limit,
+        )
+    else:
+        await tool(
+            "add_to_cart", dish_id=d["id"], quantity=d["quantity"], max_total=limit
+        )
+    return await review()
+
+
+async def chat(app, uid, auth, text):
+    with s.db() as con:
+        state = json.loads(
+            con.execute(
+                "SELECT conversation FROM users WHERE uid=?", (uid,)
+            ).fetchone()[0]
+        )
+    trace = []
+    meta = {"mode": "local"}
+    async with (
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), headers={"Authorization": auth}
+        ) as http,
+        streamable_http_client("http://127.0.0.1:8000/mcp", http_client=http) as (
+            read,
+            write,
+            _,
+        ),
+        ClientSession(read, write) as session,
+    ):
+        await session.initialize()
+
+        async def tool(name, **args):
+            trace.append(name)
+            result = await session.call_tool(name, args)
+            if result.isError:
+                raise s.Problem(result.content[0].text.split(": ", 1)[-1][:240])
+            return result.structuredContent
+
+        try:
+            response = await respond(uid, text, state, tool, meta)
+        except (s.Problem, ValidationError) as exc:
+            message = (
+                "Please check quantities and limits."
+                if isinstance(exc, ValidationError)
+                else str(exc)
+            )
+            response = {"action": "refused", "message": message}
+    with s.db(True) as con:
+        con.execute(
+            "UPDATE users SET conversation=? WHERE uid=?", (json.dumps(state), uid)
+        )
+    return {**response, "trace": trace, **meta}
+
+
+async def events(uid, oid):
+    previous = None
+    while True:
+        order = c.lookup(uid, oid)
+        if previous != order.status:
+            yield "data: " + order.model_dump_json() + "\n\n"
+            previous = order.status
+        if previous in ("CANCELLED", "DELIVERED"):
+            break
+        await asyncio.sleep(1)

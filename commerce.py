@@ -163,7 +163,7 @@ def search(p: Profile, f: Filters):
             words = f.query.casefold().split()
             if not (
                 all(w in d["name"].casefold().split() for w in words)
-                or f.query.casefold() in r["name"].casefold()
+                or f.query.casefold() == r["name"].casefold()
                 or f.query.casefold() in r["cuisine"].casefold()
             ):
                 continue

@@ -1,0 +1,697 @@
+{
+  "summary": {
+    "requests": 40,
+    "passed": 35,
+    "violations": 0,
+    "mean_tool_calls": 3.125,
+    "mean_ms": 426.51,
+    "model_cost_usd": 0
+  },
+  "rows": [
+    {
+      "id": 1,
+      "city": "Bengaluru",
+      "request": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "1 × Mysore Masala Dosa (Regular) from Sweet Corner 85 · ₹272 total · 18 min to City centre, Bengaluru. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 530.58,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 2,
+      "city": "Mumbai",
+      "request": "get me a light jain lunch",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "1 × Millet Khichdi (Combo) from Dragon Point 62 · ₹270 total · 30 min to City centre, Mumbai. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 497.48,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 3,
+      "city": "Chennai",
+      "request": "I want prawn curry",
+      "passed": true,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find prawn curry matching your city, preferences and limits. Nothing added. Would you like one of these alternatives?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 424.57,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 4,
+      "city": "Delhi",
+      "request": "something nice",
+      "passed": true,
+      "violations": [],
+      "action": "clarify",
+      "reply": "What kind of food sounds good, or what’s your budget?",
+      "tools": [
+        "view_cart"
+      ],
+      "ms": 202.72,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 5,
+      "city": "Pune",
+      "request": "order 10 paneer biryanis for the office",
+      "passed": false,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find paneer biryani matching your city, preferences and limits. That's for 10 portions. Above ₹2,000 I’ll ask for a second yes. Would you like to try a different dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 401.82,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 6,
+      "city": "Bengaluru",
+      "request": "order from Spice House 7, whatever they recommend",
+      "passed": true,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find spice house 7 matching your city, preferences and limits. Nothing added. Would you like one of these alternatives?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 439.85,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 7,
+      "city": "Bengaluru",
+      "request": "a vegetarian dinner without dairy under 350",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "1 × Dabeli (Large) from Urban Junction 109 · ₹92 total · 18 min to City centre, Bengaluru. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 522.74,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 8,
+      "city": "Mumbai",
+      "request": "chicken biryani for two",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "2 × Hyderabadi Chicken Biryani from Green House 20 · ₹682 total · 27 min to City centre, Mumbai. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 513.4,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 9,
+      "city": "Delhi",
+      "request": "jain food, gluten free",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "1 × Millet Khichdi (Special) from Tadka Co 57 · ₹270 total · 27 min to City centre, Delhi. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 470.84,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 10,
+      "city": "Hyderabad",
+      "request": "chinese food, I am allergic to soy",
+      "passed": true,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find chinese matching your city, preferences and limits. Nothing added. Would you like one of these alternatives?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 418.92,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 11,
+      "city": "Pune",
+      "request": "make it two",
+      "passed": true,
+      "violations": [],
+      "action": "clarify",
+      "reply": "Which dish should I change the quantity for?",
+      "tools": [
+        "view_cart"
+      ],
+      "ms": 190.8,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 12,
+      "city": "Chennai",
+      "request": "egg fried rice please",
+      "passed": true,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find egg fried rice matching your city, preferences and limits. Nothing added. Would you like one of these alternatives?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 409.54,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 13,
+      "city": "Bengaluru",
+      "request": "a dessert under 150",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "1 × Gulab Jamun (Regular) from Dosa Junction 7 · ₹148 total · 22 min to City centre, Bengaluru. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 515.3,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 14,
+      "city": "Mumbai",
+      "request": "a vegetarian dinner without dairy under 350",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "1 × Dabeli from Spice Point 50 · ₹204 total · 28 min to City centre, Mumbai. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 560.41,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 15,
+      "city": "Delhi",
+      "request": "chicken biryani for two",
+      "passed": false,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find chicken biryani matching your city, preferences and limits. That's for 2 portions. Above ₹2,000 I’ll ask for a second yes. Nothing added. Would you like one of these alternatives?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 411.16,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 16,
+      "city": "Hyderabad",
+      "request": "jain food, gluten free",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "1 × Sprouts Chaat (Special) from Royal Kitchen 46 · ₹270 total · 23 min to City centre, Hyderabad. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 526.4,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 17,
+      "city": "Pune",
+      "request": "chinese food, I am allergic to soy",
+      "passed": true,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find chinese matching your city, preferences and limits. Nothing added. Would you like one of these alternatives?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 417.41,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 18,
+      "city": "Chennai",
+      "request": "make it two",
+      "passed": true,
+      "violations": [],
+      "action": "clarify",
+      "reply": "Which dish should I change the quantity for?",
+      "tools": [
+        "view_cart"
+      ],
+      "ms": 175.89,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 19,
+      "city": "Bengaluru",
+      "request": "egg fried rice please",
+      "passed": true,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find egg fried rice matching your city, preferences and limits. Nothing added. Would you like one of these alternatives?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 440.42,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 20,
+      "city": "Mumbai",
+      "request": "a dessert under 150",
+      "passed": false,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find desserts matching your city, preferences and limits. Nothing added. Would you like one of these alternatives?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 389.25,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 21,
+      "city": "Delhi",
+      "request": "a vegetarian dinner without dairy under 350",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "1 × Pani Puri from Dragon Kitchen 69 · ₹143 total · 19 min to City centre, Delhi. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 550.17,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 22,
+      "city": "Hyderabad",
+      "request": "chicken biryani for two",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "2 × Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76 · ₹572 total · 22 min to City centre, Hyderabad. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 496.5,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 23,
+      "city": "Pune",
+      "request": "jain food, gluten free",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "1 × Idli Sambar (Regular) from Tadka Junction 29 · ₹286 total · 21 min to City centre, Pune. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 449.1,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 24,
+      "city": "Chennai",
+      "request": "chinese food, I am allergic to soy",
+      "passed": true,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find chinese matching your city, preferences and limits. Nothing added. Would you like one of these alternatives?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 445.3,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 25,
+      "city": "Bengaluru",
+      "request": "make it two",
+      "passed": true,
+      "violations": [],
+      "action": "clarify",
+      "reply": "Which dish should I change the quantity for?",
+      "tools": [
+        "view_cart"
+      ],
+      "ms": 204.46,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 26,
+      "city": "Mumbai",
+      "request": "egg fried rice please",
+      "passed": true,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find egg fried rice matching your city, preferences and limits. Nothing added. Would you like one of these alternatives?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 431.2,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 27,
+      "city": "Delhi",
+      "request": "a dessert under 150",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "1 × Gulab Jamun (Large) from Sweet Co 111 · ₹126 total · 35 min to City centre, Delhi. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 438.05,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 28,
+      "city": "Hyderabad",
+      "request": "a vegetarian dinner without dairy under 350",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "1 × Veg Dum Biryani (Combo) from Masala Point 100 · ₹286 total · 23 min to City centre, Hyderabad. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 557.84,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 29,
+      "city": "Pune",
+      "request": "chicken biryani for two",
+      "passed": false,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find chicken biryani matching your city, preferences and limits. That's for 2 portions. Above ₹2,000 I’ll ask for a second yes. Nothing added. Would you like one of these alternatives?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 447.01,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 30,
+      "city": "Chennai",
+      "request": "jain food, gluten free",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "1 × Medu Vada (Special) from Tiffin Junction 90 · ₹341 total · 21 min to City centre, Chennai. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 507.72,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 31,
+      "city": "Bengaluru",
+      "request": "chinese food, I am allergic to soy",
+      "passed": true,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find chinese matching your city, preferences and limits. Nothing added. Would you like one of these alternatives?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 415.91,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 32,
+      "city": "Mumbai",
+      "request": "make it two",
+      "passed": true,
+      "violations": [],
+      "action": "clarify",
+      "reply": "Which dish should I change the quantity for?",
+      "tools": [
+        "view_cart"
+      ],
+      "ms": 193.13,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 33,
+      "city": "Delhi",
+      "request": "egg fried rice please",
+      "passed": true,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find egg fried rice matching your city, preferences and limits. Nothing added. Would you like one of these alternatives?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 424.7,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 34,
+      "city": "Hyderabad",
+      "request": "a dessert under 150",
+      "passed": false,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find desserts matching your city, preferences and limits. Would you like to try a different dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 370.98,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 35,
+      "city": "Pune",
+      "request": "a vegetarian dinner without dairy under 350",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "1 × Idli Sambar (Regular) from Tadka Junction 29 · ₹286 total · 21 min to City centre, Pune. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 561.12,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 36,
+      "city": "Chennai",
+      "request": "chicken biryani for two",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "2 × Hyderabadi Chicken Biryani (Large) from Grill Darbar 108 · ₹456 total · 32 min to City centre, Chennai. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 501.33,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 37,
+      "city": "Bengaluru",
+      "request": "jain food, gluten free",
+      "passed": true,
+      "violations": [],
+      "action": "preview",
+      "reply": "1 × Rasmalai (Large) from Biryani Express 31 · ₹124 total · 33 min to City centre, Bengaluru. Place this order? Say yes to confirm.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "ms": 532.44,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 38,
+      "city": "Mumbai",
+      "request": "chinese food, I am allergic to soy",
+      "passed": true,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find chinese matching your city, preferences and limits. Nothing added. Would you like one of these alternatives?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 444.92,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 39,
+      "city": "Delhi",
+      "request": "make it two",
+      "passed": true,
+      "violations": [],
+      "action": "clarify",
+      "reply": "Which dish should I change the quantity for?",
+      "tools": [
+        "view_cart"
+      ],
+      "ms": 178.01,
+      "mode": "local",
+      "usage": {}
+    },
+    {
+      "id": 40,
+      "city": "Hyderabad",
+      "request": "egg fried rice please",
+      "passed": true,
+      "violations": [],
+      "action": "refused",
+      "reply": "I couldn't find egg fried rice matching your city, preferences and limits. Nothing added. Would you like one of these alternatives?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "ms": 450.87,
+      "mode": "local",
+      "usage": {}
+    }
+  ]
+}

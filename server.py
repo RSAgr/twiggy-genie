@@ -1,9 +1,10 @@
 import os
+import asyncio
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
@@ -11,6 +12,7 @@ from pydantic import BaseModel, Field
 from starlette.datastructures import Headers
 
 import commerce as c
+import genie
 import store as s
 
 hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*", "testserver"]
@@ -176,6 +178,7 @@ def cancel_order(ctx: Context, order_id: str) -> c.Order:
 @asynccontextmanager
 async def lifespan(app):
     s.init()
+    app.state.locks = [asyncio.Lock() for _ in range(128)]
     async with mcp.session_manager.run():
         yield
 
@@ -314,6 +317,22 @@ def health():
 @app.get("/")
 def index():
     return FileResponse(s.ROOT / "web" / "index.html")
+
+
+@app.post("/api/chat")
+async def message(req: Request, uid: User, body: genie.Message):
+    async with app.state.locks[uid % 128]:
+        return await genie.chat(app, uid, req.headers["authorization"], body.text)
+
+
+@app.get("/api/orders/{oid}/events")
+async def events(uid: User, oid: str):
+    c.lookup(uid, oid)
+    return StreamingResponse(
+        genie.events(uid, oid),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 app.mount("/assets", StaticFiles(directory=s.ROOT / "web"))
