@@ -1,0 +1,42 @@
+# How Twiggy Genie works
+
+```text
+Browser chat ── POST /api/chat ── Genie planner ── MCP ClientSession ──┐
+External assistant ────────────────────── Streamable HTTP /mcp ────────┤
+                                                                      ▼
+                                                         FastMCP tools
+                                                                      │
+Browser profile, cart, orders ────── REST ─────────────────────────────┤
+                                                                      ▼
+                                                  Commerce rules + user identity
+                                                        │               │
+                                               JSON catalogue       SQLite
+                                                                       │
+Chat tracking ◀────────── authenticated SSE ◀────────────── simulated clock
+```
+
+## Where each decision lives
+
+* **store.py** stores Argon2 password hashes, digests of random bearer tokens, the profile and the current cart and conversation for each user. Order rows carry an owner and receipt. A guest has no login. A token is scoped to one account for 24 hours.
+* **commerce.py** indexes the provided catalogue by its original IDs. Only selected restaurant fields are exposed. Descriptions never reach the model, browser or MCP output. Prices and allergens come from catalogue records. The server rebuilds the bill on mutation, preview and placement.
+* **server.py** serves FastAPI, static files and the Python MCP SDK. The MCP middleware resolves the token into request-scoped identity. Tools take no user ID argument. Both REST and MCP reach the same Python services. The embedded client uses the actual MCP protocol via an ASGI transport. External clients use the HTTP socket.
+* **genie.py** translates a request to typed filters, asks questions, chooses tools and stores a pending preview. Only search planning can use the optional provider. The model has no checkout tool in its prompt. Direct confirmation phrases and edits follow explicit code paths. Chat turns use process-local locks to limit overlapping edits. The ten tools have typed response schemas.
+* **web/** renders chat, the live cart, the tool trace and order events. The chat response arrives as a complete message. SSE streams lifecycle changes. A past single-dish order can be recalled and must be previewed again.
+
+## A concrete decision
+
+A vegetarian in Bengaluru asks for a spicy dish under ₹300, excluding peanuts, within 30 minutes. Filters require spice level 4 or 5 and apply to the requested quantity. The selected D2114 costs ₹272. Its 12-minute prep and six-minute travel estimate yield 18 minutes. A second portion costs ₹544 and is rejected before the edit is saved. The original bag survives.
+
+Search uses local keyword and cuisine matching. It scores eligible dishes with 10 × rating − 0.22 × ETA − price / 75. Restaurant sorting also considers restaurant rating. This is a tunable heuristic. It has no learned weights. Travel approximates local distance in kilometres at 25 km/h and rounds up. The longest prep time sets the ETA for a single-restaurant order. There are no hidden delivery fees. The dataset’s is_open field determines availability. A nonveg profile permits all diets, eggetarian permits egg and vegetarian, and Jain requires both vegetarian and Jain flags.
+
+## Why confirmation lives in code
+
+Preview stores a random ID with the caller, exact items, address, total, ETA and expiry. Any cart edit or later preview invalidates it. Placement acquires a SQLite write transaction, verifies the current quote and recomputed bill, records the order, then clears cart and quote atomically. Two simultaneous attempts have one winner. Genie asks twice above ₹2,000. An external assistant supplies a second-confirmation flag, so the service cannot independently verify the human conversation. A real payment product would need a separate trusted approval surface.
+
+The lifecycle derives from the timestamp. Each simulated minute takes three seconds by default. Acceptance occurs at minute one, preparation at three, dispatch at the longest prep time and delivery at ETA. Cancellation is allowed through acceptance. Set SECONDS_PER_MINUTE to a positive number to change the demo speed.
+
+## Limits and next experiments
+
+SQLite keeps setup simple and supports this single-instance demo. Moving to multiple replicas would require shared transactional storage and cross-worker turn coordination. City-centre coordinates are a fallback, with no address geocoding. Menu labels are simulated and provide no real-world allergy assurance. The local parser covers common dish requests, basic Hinglish phrases and edits. It can miss unfamiliar foods, negation and compound requests. Saved profile constraints remain authoritative. Use a live provider and paraphrased multi-turn tests before making broader claims.
+
+The next useful ranking experiment is to compare the current rules with semantic retrieval over dish names and cuisine labels using unseen paraphrases. Apply hard filters first, measure top-three relevance and latency, and keep descriptions excluded. The 40 requests are evaluation examples and should stay out of training.

@@ -1,0 +1,10 @@
+*
+!requirements.txt
+!server.py
+!store.py
+!commerce.py
+!genie.py
+!web/
+!web/**
+!data/
+!data/**
