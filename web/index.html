@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twiggy Genie · Food assistant</title><link rel="stylesheet" href="/assets/style.css"><script defer src="/assets/app.js"></script></head>
+<body>
+<header><a href="/" class="logo"><span>✳</span> Twiggy <i>Genie</i></a>
+<button id="location" class="plain">Preferences</button><button class="plain" id="jump">Bag</button><button id="account">Sign in</button></header>
+<main>
+<section id="chat">
+<div id="feed" aria-live="polite">
+<div id="intro">
+<svg viewBox="0 0 220 145" width="196" role="img" aria-label="Smiling bowl of noodles with chopsticks">
+<g stroke="#173a30" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="111" cy="133" rx="64" ry="5" fill="#dce1cc" stroke="none"/>
+<path d="M132 79l16-70m-5 73 32-65" stroke-width="6"/>
+<path d="M50 77q2-26 27-24 0-19 19-18 20-10 30 9 18-2 19 18 21-9 23 16" fill="#ffb350"/>
+<path d="M64 72q1-15 20-10 4-22 20-16m-8 22q9-25 25-13 14-5 16 14m-28 2q5-14 16-6" fill="none"/>
+<path d="M80 122l-4 8q33 10 68 0l-4-8" fill="#173a30"/>
+<path d="M38 73h144q-10 57-72 57T38 73Z" fill="#c5f779"/>
+<path d="M39 76h142" stroke-width="7"/>
+<path d="M92 93v5m35-5v5" stroke-width="6"/><path d="M102 101q7 10 15 0" fill="none"/>
+<path d="M32 26q0 15 13 16-13 2-13 16-2-14-15-16 13-1 15-16Zm159 16q0 10 9 11-9 1-9 11-2-10-10-11 8-1 10-11Z" fill="#ff9254" stroke-width="3"/>
+</g></svg>
+<h1>What are you <em>craving?</em></h1>
+<p>Tell me your budget, tastes or timing. You’ll review every order.</p>
+<div id="ideas">
+<button data-ask="Something spicy under ₹300 in 30 minutes, no peanuts"><b>Something spicy</b>Under ₹300 in 30 min, no peanuts</button>
+<button data-ask="Show me vegetarian options without dairy under ₹350"><b>Keep it veggie</b>Dairy-free dishes under ₹350</button>
+<button data-ask="Show me dessert under ₹150"><b>A sweet finish</b>Desserts under ₹150</button>
+<button id="timely" data-ask="Show me the healthy options"><b>Something light</b>Explore healthy options</button>
+</div>
+</div></div>
+<form id="compose"><input id="text" required autocomplete="off" aria-label="Message Genie" maxlength="500" placeholder="Ask Genie for a dish or a recommendation…"><button id="send" aria-label="Send">↑</button></form>
+<small>Simulated orders only. Allergen checks use the supplied menu labels.</small>
+</section>
+<aside>
+<div class="row"><h2>Your bag</h2><button class="link" id="clear">Clear</button></div>
+<div id="bag"></div>
+<div id="preferences"><div class="row"><h3>Food preferences</h3><button class="link" id="edit">Edit</button></div><p id="prefs"></p></div>
+<div class="row"><h3>Recent orders</h3><button class="link" data-ask="My usual">Reorder</button></div>
+<div id="history"></div>
+</aside>
+</main>
+<dialog id="settings"><form id="profileForm">
+<div class="row"><h2>Your preferences</h2><button type="button" class="link close">Close</button></div>
+<label>Delivery city<select name="city"><option>Bengaluru</option><option>Chennai</option><option>Delhi</option><option>Hyderabad</option><option>Mumbai</option><option>Pune</option></select></label>
+<label>Address label<input name="address" required maxlength="180"></label>
+<details><summary>Map coordinates for ETA</summary><p>Leave both blank for the city centre.</p><div class="row"><input name="lat" type="number" step="any" min="-90" max="90" placeholder="Latitude"><input name="lng" type="number" step="any" min="-180" max="180" placeholder="Longitude"></div></details>
+<label>Diet<select name="diet"><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option></select></label>
+<label>Order budget in ₹<input name="budget" type="number" min="1" max="100000" placeholder="No default limit"></label>
+<fieldset><legend>Exclude allergens</legend><div id="allergies"></div></fieldset>
+<p class="error"></p><button class="primary">Save preferences</button>
+</form></dialog>
+<dialog id="login"><form id="authForm"><div class="row"><h2>Save your orders</h2><button type="button" class="link close">Close</button></div>
+<p>Sign in or create an account. Your guest bag stays separate.</p>
+<label>Username<input name="username" autocomplete="username" minlength="3" required></label>
+<label>Password<input name="password" type="password" minlength="8" required autocomplete="current-password" placeholder="At least 8 characters"></label>
+<p class="error"></p><div class="row"><button class="primary" value="login">Sign in</button><button value="signup">Create account</button></div></form></dialog>
+</body></html>
