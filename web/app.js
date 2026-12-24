@@ -108,7 +108,8 @@ async function suggestByTime(){
 }
 async function ask(text){
   if(busy||!text.trim())return;
-  $("chat").scrollIntoView({block:"nearest"});\n  busy=true;$("send").disabled=true;
+  $("chat").scrollIntoView({block:"nearest"});
+  busy=true;$("send").disabled=true;
   document.querySelectorAll("#feed button").forEach(b=>b.disabled=true);
   say(text,"user");const wait=say("Checking…");
   try{
@@ -169,3 +170,4 @@ async function start(){
 }
 $("jump").onclick=()=>document.querySelector("aside").scrollIntoView({behavior:"smooth"});
 start().catch(e=>say(e.message));
+
