@@ -226,7 +226,9 @@ def search(p: Profile, f: Filters, previous=()):
             if repeat:
                 d.reasons.append("You’ve ordered this dish before")
             elif familiar:
-                d.reasons.append(f"You’ve ordered {restaurant.cuisine} food before")
+                d.reasons.append(
+                    f"You’ve ordered from this cuisine before · {restaurant.cuisine}"
+                )
             if f.min_spice >= 4:
                 d.reasons.append(f"Spice {d.spice_level}/5")
             if cap:

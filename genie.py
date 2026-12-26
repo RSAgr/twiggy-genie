@@ -35,6 +35,17 @@ def number(text, pattern):
     )
 
 
+def browsing(text):
+    """Classify price, availability and recommendation questions before any cart edit."""
+    return bool(
+        re.search(
+            r"\b(show|list|find|search|suggest|recommend|options|browse|dikhao|batao|bata|btao|available|availability|price|prices|cost|menu|दिखाओ|बताओ)\b"
+            r"|\b(?:what|which|how much|do you|do we|do they|can i see|can i browse|kya hai|kitne ka)\b",
+            text,
+        )
+    )
+
+
 def parse(text):
     t = (
         text.replace("non-veg", "nonveg")
@@ -43,6 +54,7 @@ def parse(text):
         .replace("bangalore", "bengaluru")
     )
     for pattern, name in (
+        (r"\b(dosa|idli|paratha|biryani|roll|salad|brownie|thali)s\b", r"\1"),
         (r"\b(?:gol ?gapp[ae]s?|ph?uchka|gupchup|panipuri)\b", "pani puri"),
         (r"\bbiriyani\b", "biryani"),
         (r"\bidly\b", "idli"),
@@ -65,10 +77,12 @@ def parse(text):
     )
     eta = number(t, r"(\d+)\s*min")
     qty = number(
-        t,
-        r"(?:^|order |get |add |for |make (?:it|that) |send |want )(one|two|three|four|ek|do|teen|\d+)\b(?!\s*min)",
+        re.sub(r"\bdo (?=you\b|we\b|they\b|i\b)", "", t),
+        r"(?:^|order |get |get me |add |for |you have |show me |make (?:it|that) |send |want )(one|two|three|four|ek|do|teen|\d+)\b(?!\s*min)",
     )
-    f = c.Filters(max_price=cap, max_eta_minutes=eta, quantity=qty or 1)
+    f = c.Filters(
+        max_price=cap, max_eta_minutes=eta, quantity=qty if qty is not None else 1
+    )
     if re.search(r"\bjain\b", t):
         f.diet = "jain"
     elif re.search(r"\bveg(?:etarian)?\b", t):
@@ -249,6 +263,7 @@ class Context:
     state: dict
     tool: Callable
     meta: dict
+    budget: int | None
 
 
 class Turn(TypedDict, total=False):
@@ -419,12 +434,13 @@ async def commands(turn: Turn, runtime: Runtime[Context]):
         if current and rid != current:
             return answer("clarify", "Clear your bag before switching restaurants.")
         menu = await tool("get_menu", restaurant_id=rid)
+        limit = tighter_limit(ctx.budget, state.get("limit"))
         options = [
             {**d, "restaurant": menu["name"]}
             for d in menu["matches"]
             if c.diet_ok(d, state.get("diet"))
             and not set(state.get("exclusions", [])).intersection(d["allergens"])
-            and (not state.get("limit") or d["price"] + bag["total"] <= state["limit"])
+            and (not limit or d["price"] + bag["total"] <= limit)
         ]
         state["options"] = options
         return answer(
@@ -442,7 +458,12 @@ async def commands(turn: Turn, runtime: Runtime[Context]):
 
 async def plan(turn: Turn, runtime: Runtime[Context]):
     ctx = runtime.context
+    ctx.state.pop("options", None)
     return {"filters": await interpret(ctx.text, ctx.meta)}
+
+
+def tighter_limit(*limits):
+    return min((limit for limit in limits if limit is not None), default=None)
 
 
 async def search(turn: Turn, runtime: Runtime[Context]):
@@ -466,7 +487,8 @@ async def search(turn: Turn, runtime: Runtime[Context]):
         return answer(
             "clarify", "What kind of food sounds good, or what’s your budget?"
         )
-    swap = bool(re.search(r"swap|replace|less spicy|milder", t))
+    browse = browsing(t)
+    swap = not browse and bool(re.search(r"swap|replace|less spicy|milder", t))
     if swap:
         candidates = [
             d
@@ -501,8 +523,7 @@ async def search(turn: Turn, runtime: Runtime[Context]):
         order = [None, "nonveg", "eggetarian", "veg", "jain"]
         f.diet = max((f.diet, state["diet"]), key=order.index)
     state["diet"] = f.diet
-    limits = [x for x in (state.get("limit"), f.max_price) if x]
-    limit = min(limits) if limits else None
+    limit = tighter_limit(ctx.budget, state.get("limit"), f.max_price)
     state.update(limit=limit, options=[])
     if limit:
         remaining = (
@@ -542,13 +563,7 @@ async def search(turn: Turn, runtime: Runtime[Context]):
                     options=choices,
                 )
         return answer("refused", reason + " Would you like to try a different dish?")
-    if (
-        re.search(
-            r"\b(show|list|find|search|suggest|recommend|options|browse|dikhao|batao|bata|btao)\b",
-            t,
-        )
-        or (f.preference and not f.query and not f.cuisine)
-    ) and not swap:
+    if browse or (f.preference and not f.query and not f.cuisine and not swap):
         distinct = {}
         for d in options:
             distinct.setdefault(retrieval.family(d["name"]), d)
@@ -604,8 +619,8 @@ def build_graph():
 workflow = build_graph()
 
 
-async def respond(uid, text, state, tool, meta):
-    ctx = Context(uid, text.strip().casefold().strip(".!? "), state, tool, meta)
+async def respond(uid, text, state, tool, meta, budget):
+    ctx = Context(uid, text.strip().casefold().strip(".!? "), state, tool, meta, budget)
     meta["steps"] = []
     reply = None
     async for changes in workflow.astream(
@@ -622,11 +637,11 @@ async def respond(uid, text, state, tool, meta):
 
 async def chat(app, uid, auth, text, emit=None):
     with s.db() as con:
-        state = json.loads(
-            con.execute(
-                "SELECT conversation FROM users WHERE uid=?", (uid,)
-            ).fetchone()[0]
-        )
+        row = con.execute(
+            "SELECT conversation,profile FROM users WHERE uid=?", (uid,)
+        ).fetchone()
+        state = json.loads(row["conversation"])
+        budget = s.Profile.model_validate_json(row["profile"]).budget
     trace = []
     timings = []
     meta = {"mode": "local"}
@@ -662,7 +677,7 @@ async def chat(app, uid, auth, text, emit=None):
             return result.structuredContent
 
         try:
-            response = await respond(uid, text, state, tool, meta)
+            response = await respond(uid, text, state, tool, meta, budget)
         except (s.Problem, ValidationError) as exc:
             message = (
                 "Please check quantities and limits."

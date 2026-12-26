@@ -78,15 +78,25 @@ def semantic(query):
         if not bundle:
             return {}
         encoder, vectors = bundle
-        vec = encoder.encode(["query: " + query])[0]
-        return dict(zip(FAMILIES, (vectors @ vec).tolist()))
+        try:
+            vec = encoder.encode(["query: " + query])[0]
+            values = (vectors @ vec).tolist()
+            if len(values) != len(FAMILIES) or not all(map(math.isfinite, values)):
+                raise ValueError("Invalid encoder output")
+            return dict(zip(FAMILIES, values))
+        except Exception:  # noqa: BLE001 - ONNX raises provider-specific errors. Avoid logging the user query.
+            logging.getLogger(__name__).warning(
+                "Indic-E5 inference failed. Using BM25."
+            )
+            return {}
 
 
 def relevance(query, eligible):
     if not query or not eligible:
         return {}, "filters"
     lexical = bm25(query)
-    dense = semantic(query) if embeddings.enabled() else {}
+    # Semantic ranking cannot change the ordering within a single dish family.
+    dense = semantic(query) if len(eligible) > 1 and embeddings.enabled() else {}
     # RRF with a small constant for this 46-family index. Equal scores share rank.
     scores = Counter()
     for channel in (lexical, dense):

@@ -615,7 +615,8 @@ function App() {
             </button>
           </form>
           <small>
-            Simulated orders only. Allergen checks use the supplied menu labels.
+            Simulated orders only. Search text may go to Groq. Allergen checks
+            use menu labels.
           </small>
         </section>
         <aside>

@@ -12,7 +12,8 @@ from mcp.client.streamable_http import streamable_http_client
 
 async def main(base):
     async with httpx.AsyncClient(timeout=15) as http:
-        home = (await http.get(base + "/")).raise_for_status()
+        # Free hosts may be starting the process on this first, read-only request.
+        home = (await http.get(base + "/", timeout=100)).raise_for_status()
         assets = re.findall(r'(?:src|href)="(/assets/[^"]+)"', home.text)
         assert len(assets) >= 2, "Missing React bundle"
         for path in assets:
@@ -36,6 +37,14 @@ async def main(base):
             response = await http.post(base + "/api/chat", json={"text": text})
             return response.raise_for_status().json()
 
+        question = await chat("Do you have dosa?")
+        assert question["action"] == "options" and question["options"]
+        assert all(
+            d["quantity"] == 1 and "dosa" in d["name"].lower()
+            for d in question["options"]
+        )
+        assert not (await http.get(base + "/api/cart")).json()["items"]
+        print("Availability question kept the bag empty", question["mode"])
         places = await chat("Browse menus")
         menu = await chat("Menu " + places["restaurants"][0]["id"])
         preview = await chat("option 1")
@@ -66,6 +75,7 @@ async def main(base):
         assert [e["name"] for e in frames if e["event"] == "finished"] == final["trace"]
         print(
             "Hinglish chat stream OK",
+            final["mode"],
             final["retrieval"],
             [d["name"] for d in final["options"]],
         )
@@ -86,6 +96,18 @@ async def main(base):
                 return result.structuredContent
 
             await call("search_restaurants", cuisine="South Indian", max_price=500)
+            suggestions = await call(
+                "search_restaurants", preference="crispy breakfast", max_price=300
+            )
+            assert suggestions["restaurants"]
+            assert all(
+                dish["veg_type"] == "veg"
+                and "peanut" not in dish["allergens"]
+                and dish["price"] <= 300
+                for r in suggestions["restaurants"]
+                for dish in r["matches"]
+            )
+            print("Constrained MCP recommendations OK", suggestions["retrieval"])
             await call("get_menu", restaurant_id="R001")
             await call("add_to_cart", dish_id="D0001", quantity=1)
             assert (await call("view_cart"))["total"] == 343

@@ -7,6 +7,6 @@ services:
     healthCheckPath: /health
     envVars:
       - key: TWIGGY_EMBEDDINGS
-        value: "off"
+        value: "auto"
       - key: SECONDS_PER_MINUTE
         value: "3"

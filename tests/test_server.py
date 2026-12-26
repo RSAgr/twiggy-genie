@@ -243,7 +243,24 @@ def test_hinglish_stream(client):
     ]
     assert events[-1]["event"] == "reply"
     reply = events[-1]["data"]
-    assert reply["retrieval"] == ("hybrid" if embeddings.enabled() else "bm25")
+    # With peanut exclusion and a price cap only one chatpata family remains.
+    # No semantic reordering is possible, so the model stays cold.
+    assert {retrieval.family(d["name"]) for d in reply["options"]} == {"Pani Puri"}
+    assert reply["retrieval"] == "bm25"
+    multi = client.post(
+        "/api/search", headers=token(client), json={"preference": "chatpata"}
+    ).json()
+    assert (
+        len(
+            {
+                retrieval.family(d["name"])
+                for r in multi["restaurants"]
+                for d in r["matches"]
+            }
+        )
+        > 1
+    )
+    assert multi["retrieval"] == ("hybrid" if embeddings.enabled() else "bm25")
     assert reply["action"] == "options"
     assert reply["options"]
     for d in reply["options"]:
@@ -413,6 +430,71 @@ def test_browse_to_status_without_model(client, monkeypatch):
     assert ask("status")["order"]["order_id"] == order["order_id"]
     assert ask("yes")["action"] == "clarify"
     assert not client.get("/api/cart", headers=headers).json()["items"]
+
+
+def test_read_only_questions_and_hinglish_quantity(client):
+    headers = token(client)
+
+    def ask(text):
+        return (
+            client.post("/api/chat", headers=headers, json={"text": text})
+            .raise_for_status()
+            .json()
+        )
+
+    for prompt in (
+        "Do you have dosa?",
+        "How much is a masala dosa?",
+        "What can I get under 300?",
+    ):
+        result = ask(prompt)
+        assert result["action"] == "options" and result["options"]
+        assert all(d["quantity"] == 1 for d in result["options"])
+        assert not {"add_to_cart", "update_cart", "place_order"}.intersection(
+            result["trace"]
+        )
+    assert ask("yes")["action"] == "clarify"
+    assert not client.get("/api/cart", headers=headers).json()["items"]
+    quote = ask("do masala dosas")
+    dish = quote["cart"]["items"][0]
+    assert dish["quantity"] == 2 and "masala dosa" in dish["name"].lower()
+    assert ask("show me something less spicy")["action"] in ("options", "refused")
+    assert client.get("/api/cart", headers=headers).json()["items"] == [dish]
+
+
+def test_profile_budget_covers_existing_bag_in_menu_and_search(client):
+    headers = token(client, budget=180)
+
+    def ask(text):
+        return (
+            client.post("/api/chat", headers=headers, json={"text": text})
+            .raise_for_status()
+            .json()
+        )
+
+    options = ask("menu R109")["options"]
+    n = next(i for i, d in enumerate(options, 1) if d["price"] == 92)
+    assert ask(f"option {n}")["cart"]["total"] == 92
+    for text in ("browse menus", "show me pani puri"):
+        result = ask(text)
+        assert all(d["price"] * d["quantity"] <= 88 for d in result.get("options", []))
+        assert client.get("/api/cart", headers=headers).json()["total"] == 92
+
+
+def test_inference_failure_keeps_lexical_results(monkeypatch):
+    import embeddings
+    import retrieval
+
+    class BrokenEncoder:
+        def encode(self, texts):
+            raise RuntimeError("Unavailable")
+
+    monkeypatch.setattr(embeddings, "enabled", lambda: True)
+    monkeypatch.setattr(retrieval, "index", lambda: (BrokenEncoder(), None))
+    scores, mode = retrieval.relevance(
+        "crispy breakfast fallback", {"Masala Dosa", "Dal Makhani"}
+    )
+    assert mode == "bm25" and scores["Masala Dosa"] > 0
 
 
 @pytest.mark.parametrize("scenario", ["success", "invalid", "rate_limit"])

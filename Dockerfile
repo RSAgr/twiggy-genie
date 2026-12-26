@@ -13,7 +13,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && mkdir /state && chown 10001:10001 /state
 COPY embeddings.py retrieval.py ./
 COPY data/ data/
-ARG WITH_EMBEDDINGS=0
+ARG WITH_EMBEDDINGS=1
+ENV OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false
 RUN if [ "$WITH_EMBEDDINGS" = "1" ]; then python embeddings.py; fi
 COPY server.py store.py commerce.py genie.py ./
 COPY --from=ui /ui/dist/ frontend/dist/
