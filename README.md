@@ -4,17 +4,34 @@ A food-ordering simulator for India AI Open, AI Engineer Build. The web chat and
 
 ## Run locally
 
-Tested on Windows with Python 3.14.3. In PowerShell from the project directory, run
+Tested on Windows with Python 3.14.3 and Node 24. Run the following from the repository root in PowerShell.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe embeddings.py
+Push-Location frontend
+npm.cmd ci --ignore-scripts
+npm.cmd run build
+Pop-Location
 .\.venv\Scripts\python.exe -m uvicorn server:app --host 127.0.0.1 --port 8878
 ```
 
 Open [Genie](http://127.0.0.1:8878/) or [the REST API explorer](http://127.0.0.1:8878/docs). The first visit creates a vegetarian Bengaluru guest. Click the city or Edit to set preferences. Sign up for a reusable account before building a cart. Guest items stay with the guest. The app uses the city centre for distance unless both coordinates are provided. The address label is for display.
 
 Try “Something spicy under ₹300 in 30 minutes, no peanuts”. Review the price, listed allergens and ETA. Then try “make it two”. The second portion may exceed the cap. Use Review bag to get a fresh preview and say “yes” to place the simulated order. “No” leaves the bag editable. Try “swap it for something less spicy”, “clear bag”, “track” or “my usual” after a single-dish order. The fourth suggestion changes with Indian local time and the available cuisines.
+
+## Try recommendations
+
+Start with a new guest or create a test account via **Sign in → Create account**. No shared credentials are needed. In Bengaluru ask “Kuch chatpata dikhao 300 ke andar” or “golgappe dikhao”. Browse the reasons and allergen labels, pick a dish, then review or decline the cart. The expandable tool trace shows actual MCP timings and the retrieval mode. Orders that were cancelled do not boost future results.
+
+The embeddings setup downloads the pinned [Indic-E5-Small model](https://huggingface.co/cidcodes/indic-e5-small) and tokenizer, verifies both files, and indexes 46 dish families locally. Repeat after editing `data/aliases.json`. For keyword-only operation skip that step or set `TWIGGY_EMBEDDINGS=off`. The React bundle is served by FastAPI. For development run `npm run dev` inside `frontend` with the API on port 8878. See [environment examples](.env.example) and the [inventory audit](EDA.md).
+
+## Feature status and AI usage
+
+The app implements single-user accounts, profiles, city and menu filtering, order simulation, multi-turn chat, authenticated MCP, hybrid retrieval, history-based ranking, explanation cards, live tool progress, SSE delivery events and time-of-day suggestions. Chat emits a complete reply after live tool events. No token streaming, group or voice orders. SQLite and a local vector index support one backend instance.
+
+Codex assisted with planning, the data audit, implementation, aliases, debugging, tests and documentation. Runtime uses local Indic-E5 embeddings when installed. An optional hosted model may propose filters. The backend validates selections and controls checkout. The supplied 40 prompts were used for evaluation and debugging. They are insufficient to establish generalization to new phrasing.
 
 ## Connect an MCP client
 
@@ -64,7 +81,7 @@ The independent Python SDK client discovers ten typed tools and exercises all ei
 | Passed under the repository rubric | 35/40 (87.5%) |
 | Measured constraint violations | 0 |
 | Mean MCP tool calls per request | 3.125 |
-| Mean latency per chat request | 426.51 ms |
+| Mean latency per chat request | 547.80 ms |
 | Model cost for the run | USD 0 |
 
 [Per-request evidence](evaluation.json) includes every prompt, reply, trace, latency, mode and verdict. Each sample gets a fresh account. Timing covers HTTP chat through the in-process MCP transport, excluding account creation and follow-up assertions. The evaluator checks the actual cart, profile diet and allergens, city, restaurant availability, price cap and absence of premature orders. It checks dish type, quantity, timing, spice and clarification where relevant. A requested safety refusal can pass. Missing inventory for a positive request counts as unmet. This is a local rubric, independent of the hidden judging suite. It measures first responses. Follow-up consent and cancellation are exercised separately.
@@ -83,4 +100,4 @@ Set all three server environment variables to enable an OpenAI-compatible tool-c
 
 For a single-instance deployment, use the included Dockerfile, one worker, a persistent volume at `/state` writable by UID 10001, `PUBLIC_HOST` set to the exact public hostname without a scheme, and HTTPS at the proxy. Forward the Authorization header, allow streaming and disable buffering for events. Configure the platform health check at `/health`. Run smoke.py again with the HTTPS base URL. Keep the app up through 31 January for judging. The container recipe and remote deployment have not been tested here.
 
-Before exposing the demo publicly, add request limits for sign-up, login, the open evaluation endpoint and model calls. Set a provider spend cap, keep secrets out of Git and schedule cleanup of expired guest accounts. The current app stores browser tokens in local storage. See [walkthrough notes](WALKTHROUGH.md) for the demo and remaining limitations.
+The server limits requests per client IP per minute to 10 signups, 15 logins, 120 guest tokens and 120 chat turns. Hosted planning falls back to local parsing after 75 attempts per UTC day by default. Counters reset on restart. Configure trusted proxy forwarding, provider-side spending limits and expired guest cleanup before public use. The app stores browser tokens in local storage. See [walkthrough notes](WALKTHROUGH.md) for the demo and remaining limitations.

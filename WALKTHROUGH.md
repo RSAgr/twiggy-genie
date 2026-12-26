@@ -20,7 +20,11 @@ A vague request, missing reference or unavailable dish needs clarification. Brow
 Missing inventory originally led to generic refusals. The revised flow runs a second search when possible and displays alternatives with the quantity, diet, exclusions and budget preserved. The user still chooses whether to substitute. The pass count stayed at 35. Tool calls rose from 2.7 to 3.125 per request. This is a usability improvement with a measurable cost.
 
 **What is the AI doing?**  
-The local run uses rules, filters and ranking. An optional tool-calling model proposes structured search parameters. The model adapter has a mocked test. A hosted model run, cost measurement and unseen paraphrase tests are still pending. Be explicit about which mode was demonstrated.
+The local planner extracts constraints. For text retrieval, a local Indic-E5 encoder and BM25 rank families before per-listing scores and order-history boosts. Ask “Kuch chatpata dikhao 300 ke andar” and expand the trace. The model never approves checkout. Hosted planning was tested with a mock only.
+
+**What failure can I reproduce?**
+
+The catalogue guide said spice starts at 1. Comparing every open menu to the underlying rows revealed that this default hid 401 dishes, including 225 desserts. Allowing zero restored all 2,775 open listings. The regression test checks set equality and explicit spice filters. Separately, ratings once put desserts in a chatpata shortlist. Prioritizing reviewed taste matches fixed the live example.
 
 **What does the sample suite miss?**  
 The 40 rows repeat several templates across cities. A nonexistent restaurant in case 6 does not actually exercise an injected description. A large-order sample cannot be fulfilled locally in Pune. Separate integration tests cover the contaminated catalogue, large totals, quantity changes, stale previews and concurrent attempts.
@@ -34,7 +38,7 @@ Next I’d measure a live model on unseen multi-turn requests and improve substi
 ## Release checklist
 
 - Test an actual model endpoint and label the measured mode. Keep credentials in host secrets.
-- Add public endpoint limits and verify durable storage on the chosen host.
+- Check deployed rate limits, trusted proxy settings and durable storage.
 - Publish the existing commit history to a fresh public GitHub repository after reviewing the files.
 - Verify HTTPS, /api/eval/token, /mcp, sign-in, order events and a real external client on the public host.
 - Check the live link in a clean session and keep it available through 31 January. Submit the reviewed links and three-line description by 27 December at 11:59 PM IST. Complete the individual walkthrough.
