@@ -362,8 +362,12 @@ dist = s.ROOT / "frontend" / "dist"
 
 
 @app.get("/studio", include_in_schema=False)
+@app.get("/studio/manual", include_in_schema=False)
 def studio(request: Request):
     page = s.ROOT / "studio.html"
+    guided = s.ROOT.parent / "Twiggy Voice Studio.html"
+    if request.url.path == "/studio" and guided.is_file():
+        page = guided
     if (
         request.url.hostname not in {"127.0.0.1", "localhost", "::1"}
         or not page.is_file()

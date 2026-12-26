@@ -31,7 +31,11 @@ Try “Something spicy under ₹300 in 30 minutes, no peanuts”. Review the pri
 
 ## Record a walkthrough
 
-Open [Demo studio](http://127.0.0.1:8878/studio) on the local server in desktop Chrome or Edge. Choose Local app for the optional Groq and Indic-E5 setup or Open live demo to demonstrate the deployment. Enable the microphone for narration, press Start recording and select only the demo tab. Click Stop or stop sharing, review the take and download it before closing the studio. This page is excluded from the Docker image. Capture is user-initiated and the browser keeps the recording in memory. Run `node --test tests/studio.test.mjs` to test the recording controls with simulated media.
+For a guided voiceover with the prepared 107-second film, open the standalone **Twiggy Voice Studio.html** in Chrome or Edge. Press **Rehearse** to practice. **Record voice** starts the film from the beginning after microphone approval and a three-second countdown. Read the highlighted words, review your take, and download it before closing the tab. The recorded output contains only the app walkthrough and microphone audio. The demo was edited from a local guest session with Groq and Indic-E5 enabled. Delivery is accelerated.
+
+The local server serves this guided file at `/studio` when the file is present in the directory directly above the repository. To regenerate it, place the matching silent `Twiggy-walkthrough.mp4` in that directory and run `python build_studio.py`. The video and portable file are local artifacts. Without the bundle, `/studio` opens the manual recorder. The manual recorder remains available at `/studio/manual`.
+
+For a new screen capture, open the [manual recorder](http://127.0.0.1:8878/studio/manual) on the local server in desktop Chrome or Edge. Choose Local app for the optional Groq and Indic-E5 setup or Open live demo to demonstrate the deployment. Enable the microphone for narration, press Start recording and select only the demo tab. Click Stop or stop sharing, review the take and download it before closing the studio. This page is excluded from the Docker image. Capture is user-initiated and the browser keeps the recording in memory. Run `node --test tests/studio.test.mjs` to test the recording controls with simulated media.
 
 ## Try recommendations
 

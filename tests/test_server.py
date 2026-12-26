@@ -333,7 +333,11 @@ def test_rate_limit(client, monkeypatch):
 def test_studio_is_local_only(client):
     assert client.get("/studio").status_code == 404
     page = client.get("/studio", headers={"host": "127.0.0.1:8890"})
-    assert page.status_code == 200 and "Start recording" in page.text
+    assert page.status_code == 200
+    assert "Record voice" in page.text or "Start recording" in page.text
+    manual = client.get("/studio/manual", headers={"host": "127.0.0.1:8890"})
+    assert "Start recording" in manual.text
+    assert client.get("/studio/manual").status_code == 404
     assert "default-src 'none'" in page.headers["content-security-policy"]
     assert "GROQ_API_KEY" not in page.text
 

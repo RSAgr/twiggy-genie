@@ -1,0 +1,1152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Twiggy Genie · Voice studio</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --green: #c6f687;
+        --paper: #f3f7ef;
+        --soft: #acb9b6;
+        --border: #354640;
+        --dark: #101916;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--paper);
+        background: #101916;
+        font:
+          16px/1.45 "Segoe UI",
+          system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(1540px, 95%);
+        margin: auto;
+      }
+      header,
+      .row,
+      .bar,
+      .controls,
+      .group,
+      .sub {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      header,
+      .bar,
+      .sub,
+      .row {
+        justify-content: space-between;
+      }
+      header {
+        padding: 19px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .brand {
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: -0.8px;
+      }
+      .brand em {
+        font-weight: 500;
+        font-family: Georgia, serif;
+      }
+      .badge {
+        display: inline-grid;
+        place-items: center;
+        width: 33px;
+        height: 33px;
+        border-radius: 100%;
+        font-size: 24px;
+        color: var(--dark);
+        background: var(--green);
+        vertical-align: middle;
+        margin-right: 8px;
+      }
+      .tag,
+      #status,
+      #step {
+        font-size: 12px;
+        text-transform: uppercase;
+        font-weight: 700;
+        letter-spacing: 0.125em;
+        color: var(--soft);
+      }
+      #status {
+        padding: 7px 13px;
+        border: 1px solid var(--border);
+        border-radius: 25px;
+        color: var(--green);
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      #status:before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        background: currentColor;
+        border-radius: 100%;
+      }
+      body[data-mode="recording"] #status {
+        color: #ff998f;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(25px, 2.4vw, 41px);
+        font-weight: 650;
+        letter-spacing: -0.04em;
+      }
+      .sub {
+        padding: 22px 0 18px;
+      }
+      button,
+      select,
+      a {
+        font: inherit;
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--paper);
+        background: #1b2925;
+        border: 1px solid #40514b;
+        border-radius: 12px;
+        padding: 11px 16px;
+        cursor: pointer;
+        text-decoration: none;
+      }
+      button:hover:enabled,
+      a:hover,
+      select:hover:enabled {
+        background: #31443d;
+        border-color: #b4cead;
+      }
+      button:disabled,
+      select:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 2px solid var(--green);
+        outline-offset: 4px;
+      }
+      .primary,
+      .primary:hover:enabled,
+      a.primary:hover {
+        background: var(--green);
+        color: #102313;
+        border-color: var(--green);
+      }
+      button.primary:hover:enabled,
+      a.primary:hover {
+        background: #defeb6;
+      }
+      .danger {
+        background: #67342c;
+        border-color: #a95144;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .show {
+        display: grid;
+        grid-template-columns: minmax(0, 1.64fr) minmax(365px, 1fr);
+        gap: clamp(16px, 2vw, 31px);
+        align-items: stretch;
+      }
+      .screen {
+        background: #070e0c;
+        aspect-ratio: 16/9;
+        position: relative;
+        border-radius: 17px;
+        overflow: hidden;
+        box-shadow: 0 6px 24px #0002;
+      }
+      video {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      #count {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        font-size: 85px;
+        font-weight: 700;
+        background: #0d1c18db;
+        color: var(--green);
+      }
+      #count small {
+        font-size: 18px;
+        color: white;
+      }
+      .track {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 15px;
+        margin-top: 18px;
+      }
+      time,
+      #remaining {
+        font:
+          600 14px Consolas,
+          monospace;
+        font-variant-numeric: tabular-nums;
+      }
+      #remaining {
+        color: var(--green);
+      }
+      input[type="range"] {
+        margin: 0;
+        accent-color: var(--green);
+        width: 100%;
+        cursor: pointer;
+      }
+      aside {
+        padding: clamp(18px, 2vw, 32px);
+        border-radius: 18px;
+        background: #192622;
+        border: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      #chapter {
+        font-size: 16px;
+        font-weight: 650;
+        color: var(--green);
+      }
+      #cue {
+        align-content: center;
+        flex: 1;
+        font-weight: 550;
+        font-size: clamp(24px, 2.15vw, 36px);
+        letter-spacing: -0.02em;
+        line-height: 1.4;
+        text-wrap: pretty;
+      }
+      #cue span {
+        border-radius: 4px;
+      }
+      #cue .read {
+        color: #8d9e98;
+      }
+      #cue .lit {
+        color: #122116;
+        background: var(--green);
+        box-shadow: 0 0 0 2px var(--green);
+      }
+      .nextLine {
+        border-top: 1px solid var(--border);
+        padding-top: 14px;
+      }
+      #nextText {
+        color: #b7c6bf;
+        margin-top: 7px;
+        min-height: 2.9em;
+        font-size: clamp(15px, 1.14vw, 18px);
+        line-height: 1.45;
+      }
+      .nav button {
+        padding: 6px 12px;
+        background: transparent;
+        font-size: 15px;
+      }
+      .bar {
+        margin-top: 24px;
+        flex-wrap: wrap;
+        gap: 16px;
+      }
+      .controls,
+      .group {
+        flex-wrap: wrap;
+      }
+      .controls button,
+      .controls a {
+        padding: 13px 20px;
+        font-size: 16px;
+      }
+      #notice {
+        font-size: 15px;
+        color: #baccbf;
+        margin: 14px 0;
+      }
+      a.link {
+        padding: 0;
+        color: #bccdc2;
+        font-weight: 400;
+        border: none;
+        background: none;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      footer {
+        margin-top: 22px;
+        color: #879d92;
+        font-size: 14px;
+        padding-bottom: 22px;
+      }
+      #meter {
+        width: 105px;
+        height: 8px;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #354741;
+      }
+      #level {
+        display: block;
+        height: 100%;
+        background: var(--green);
+        width: 0;
+      }
+      #takes {
+        margin-top: 17px;
+        border-top: 1px solid var(--border);
+        padding-top: 16px;
+      }
+      #review {
+        margin: 14px auto;
+        max-height: 50vh;
+        background: black;
+        border-radius: 14px;
+      }
+      @media (max-width: 940px) {
+        .show {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .screen {
+          max-height: 40vh;
+          margin: auto;
+          width: 100%;
+          background: #0a100e;
+        }
+        aside {
+          gap: 12px;
+        }
+        #cue {
+          min-height: 4em;
+        }
+        #nextText {
+          min-height: 0;
+        }
+        .sub,
+        .row,
+        header {
+          flex-wrap: wrap;
+        }
+        .sub {
+          padding: 14px 0;
+        }
+        .controls button,
+        .controls a {
+          font-size: 14px;
+          padding: 11px 13px;
+        }
+        .bar {
+          margin-top: 15px;
+        }
+      }
+      @media (min-width: 941px) and (max-height: 800px) {
+        header {
+          padding: 12px 0;
+        }
+        .sub {
+          padding: 14px 0;
+        }
+        .bar {
+          margin-top: 16px;
+        }
+        aside {
+          gap: 10px;
+          padding: 20px;
+        }
+        footer {
+          margin-top: 10px;
+        }
+        #notice {
+          margin: 10px 0;
+        }
+        main {
+          max-width: 1300px;
+        }
+      }
+      @media (max-width: 560px) {
+        .brand {
+          font-size: 18px;
+        }
+        #status {
+          font-size: 10px;
+        }
+        header .tag {
+          display: none;
+        }
+        #cue {
+          font-size: 21px;
+        }
+        .nav button {
+          font-size: 14px;
+        }
+        #nextText {
+          font-size: 14px;
+        }
+        .group {
+          gap: 8px;
+        }
+        aside {
+          padding: 14px;
+        }
+        .track {
+          margin-top: 10px;
+        }
+      }
+      @media (max-width: 940px) and (max-height: 920px) {
+        header {
+          padding: 9px 0;
+        }
+        .sub {
+          padding: 10px 0;
+        }
+        .sub h1 {
+          font-size: 21px;
+        }
+        .screen {
+          max-height: clamp(162px, calc(100dvh - 498px), 38dvh);
+        }
+        .track {
+          margin-top: 9px;
+        }
+        .show {
+          gap: 12px;
+        }
+        aside {
+          padding: 12px 18px;
+          gap: 8px;
+        }
+        #cue {
+          font-size: clamp(20px, 3.35vw, 24px);
+          min-height: 3.85em;
+        }
+        .nextLine {
+          padding-top: 7px;
+        }
+        #nextText {
+          margin-top: 3px;
+          font-size: 14px;
+        }
+        .bar {
+          margin-top: 12px;
+        }
+        .controls button,
+        .controls a,
+        .nav button,
+        select {
+          padding: 9px 12px;
+          font-size: 14px;
+        }
+        #notice {
+          font-size: 14px;
+          margin: 10px 0;
+        }
+        footer {
+          margin-top: 12px;
+        }
+      }
+      @media (max-width: 560px) {
+        .sub h1,
+        .nav {
+          display: none;
+        }
+        .sub {
+          justify-content: center;
+        }
+        #cue {
+          min-height: 0;
+        }
+        .controls {
+          gap: 7px;
+        }
+        .bar {
+          justify-content: center;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="group">
+          <div class="brand">
+            <span class="badge">✳</span>Twiggy <em>Genie</em>
+          </div>
+          <span class="tag">Voice studio</span>
+        </div>
+        <div class="group">
+          <div id="meter" hidden aria-label="Microphone level">
+            <i id="level"></i>
+          </div>
+          <span id="status" role="status">Loading demo</span>
+        </div>
+      </header>
+      <div class="sub">
+        <h1>Record your walkthrough</h1>
+        <div class="group">
+          <label for="speed">Reading pace</label
+          ><select id="speed">
+            <option value="0.8">Relaxed · 0.8×</option>
+            <option value="0.9">Steady · 0.9×</option>
+            <option value="1" selected>Normal · 1×</option>
+            <option value="1.1">Brisk · 1.1×</option>
+            <option value="1.2">Fast · 1.2×</option>
+          </select>
+        </div>
+      </div>
+      <div class="show">
+        <section>
+          <div class="screen">
+            <video
+              id="demo"
+              playsinline
+              muted
+              preload="auto"
+              aria-label="Recorded Twiggy walkthrough"
+            ></video>
+            <div hidden id="count">
+              <small>Start reading in</small><b id="beat">3</b>
+            </div>
+          </div>
+          <div class="track">
+            <time id="current">00:00</time
+            ><input
+              type="range"
+              min="0"
+              max="107"
+              value="0"
+              step="0.01"
+              id="seek"
+              aria-label="Rehearsal position"
+            /><time id="length">01:47</time>
+          </div>
+        </section>
+        <aside>
+          <div class="row">
+            <span id="chapter">Introduction</span
+            ><span id="step">Line 1 of 14</span>
+          </div>
+          <p id="cue"></p>
+          <div class="nextLine">
+            <div class="row">
+              <span class="tag">Up next</span><span id="remaining"></span>
+            </div>
+            <p id="nextText"></p>
+          </div>
+        </aside>
+      </div>
+      <div class="bar">
+        <div class="controls">
+          <button class="primary" id="record" disabled>● Record voice</button>
+          <button id="practice" disabled>Rehearse</button>
+          <button id="pause" hidden>Pause</button>
+          <button class="danger" id="stop" hidden>Finish take</button>
+          <a id="download" class="primary" hidden>Save video</a>
+        </div>
+        <div class="group nav">
+          <button id="back">← Previous</button><button id="home">Restart</button
+          ><button id="next">Next →</button>
+        </div>
+      </div>
+      <p role="status" id="notice">
+        Follow the green words. Only the app video and your voice go into the
+        recording.
+      </p>
+      <section id="takes" hidden>
+        <div class="row">
+          <h2>Review your take</h2>
+          <div class="group">
+            <select id="take" aria-label="Select a take"></select
+            ><a id="saveTake">Download take</a>
+          </div>
+        </div>
+        <video playsinline controls id="review"></video>
+      </section>
+      <footer class="row">
+        <span
+          >Recording stays on this device. Download your take before closing the
+          page.</span
+        ><a
+          id="manual"
+          class="link"
+          href="/studio/manual"
+          target="_blank"
+          rel="noopener"
+          >Record a different tab ↗</a
+        >
+      </footer>
+    </main>
+    <script id="source" type="application/octet-stream">
+      __MOVIE__
+    </script>
+    <script>
+      const cues = [
+        [
+          0,
+          "Introduction",
+          "Hi, I’m Rishi Agarwal. I built Twiggy Genie, a conversational food ordering assistant.",
+        ],
+        [
+          6.8,
+          "Menu",
+          "Let’s say I’m in Bengaluru and I’m in the mood for street food.",
+        ],
+        [
+          13,
+          "Menu",
+          "I’ll open Urban Junction. Every dish shows its price, spice level and listed allergens.",
+        ],
+        [
+          20.2,
+          "Bag",
+          "I’ll add the pani puri. It’s ninety-two rupees, with an estimated delivery time of twenty-three minutes.",
+        ],
+        [
+          28.8,
+          "Edit",
+          "Now a friend joins me. All I have to say is, “Make it two.”",
+        ],
+        [
+          35.4,
+          "Edit",
+          "Genie remembers the dish, updates the quantity, and brings the total to a hundred and eighty-four rupees.",
+        ],
+        [
+          44,
+          "Confirmation",
+          "I get a fresh preview. The order only goes through when I confirm it.",
+        ],
+        [
+          51.1,
+          "Tracking",
+          "My bag clears, and I can follow the same order as the restaurant accepts it and starts preparing it.",
+        ],
+        [
+          60.1,
+          "Tracking",
+          "Here I’ve sped up the simulated delivery. The status updates automatically, right inside the chat.",
+        ],
+        [
+          68.1,
+          "Hinglish search",
+          "Next time, I can just ask in Hinglish. Kuch chatpata dikhao, teen sau ke andar.",
+        ],
+        [
+          76.2,
+          "Recommendations",
+          "Pani puri comes up first. It matches my craving, fits my budget, and I’ve ordered it before.",
+        ],
+        [
+          85,
+          "Tool trace",
+          "Let’s open the trace. In this local demo, Groq interprets my request and LangGraph routes the search.",
+        ],
+        [
+          94,
+          "Tool trace",
+          "I combine keyword and semantic search. The menu supplies the prices, and only I can approve checkout.",
+        ],
+        [102.6, "Closing", "That’s Twiggy Genie. Thanks for watching."],
+      ];
+      const $ = (id) => document.getElementById(id);
+      const film = $("demo"),
+        statusText = $("status"),
+        read = $("cue"),
+        note = $("notice"),
+        slider = $("seek");
+      const speed = $("speed"),
+        take = $("take"),
+        review = $("review");
+      const supported = !!(
+        navigator.mediaDevices?.getUserMedia &&
+        window.MediaRecorder &&
+        HTMLCanvasElement.prototype.captureStream
+      );
+      const clock = (t) =>
+        Math.floor(t / 60)
+          .toString()
+          .padStart(2, "0") +
+        ":" +
+        Math.floor(t % 60)
+          .toString()
+          .padStart(2, "0");
+      const rate = () => Number(speed.value);
+      const canvas = document.createElement("canvas");
+      canvas.width = 1280;
+      canvas.height = 720;
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const takes = [];
+      let idx = -1,
+        spans = [],
+        mode = "ready",
+        ready = false,
+        paused = false,
+        voice,
+        output,
+        recorder,
+        meter,
+        analyser,
+        samples,
+        frame = 0,
+        countdown,
+        armed = 0,
+        stalled = false;
+      const recording = () => mode === "recording";
+      const live = () => mode === "practice" || recording();
+      const busy = () => !["ready", "practice"].includes(mode);
+      function lineAt(t) {
+        return Math.max(
+          0,
+          cues.findLastIndex((c) => c[0] <= t),
+        );
+      }
+      function wordAt(words, pct) {
+        const weights = words.map(
+          (w) =>
+            0.61 +
+            Math.min(w.length, 11) * 0.074 +
+            (/[.!?,”]$/.test(w) ? 0.45 : 0),
+        );
+        let left = Math.max(0, pct) * weights.reduce((a, b) => a + b, 0);
+        for (let i = 0; i < weights.length; i++) {
+          left -= weights[i];
+          if (left <= 0) return i;
+        }
+        return words.length - 1;
+      }
+      function renderLine() {
+        const t = film.currentTime || 0,
+          i = lineAt(t);
+        if (idx !== i) {
+          idx = i;
+          $("chapter").textContent = cues[i][1];
+          $("step").textContent = "Line " + (i + 1) + " of " + cues.length;
+          $("nextText").textContent =
+            cues[i + 1]?.[2] ||
+            "Leave a short beat. Your recording will stop automatically.";
+          read.replaceChildren();
+          spans = cues[i][2].split(" ").map((word) => {
+            const el = document.createElement("span");
+            el.textContent = word;
+            read.append(el, " ");
+            return el;
+          });
+        }
+        const start = cues[i][0],
+          end = cues[i + 1]?.[0] || 107;
+        const now = wordAt(
+          spans.map((s) => s.textContent),
+          (t - start - 0.12) / (end - start - 0.62),
+        );
+        spans.forEach((s, j) => {
+          s.className = j === now ? "lit" : j < now ? "read" : "";
+        });
+        $("remaining").textContent =
+          Math.max(0, Math.ceil((end - t) / rate())) + "s";
+        $("current").textContent = clock(t / rate());
+        $("length").textContent = clock(Math.round(107 / rate()));
+        slider.value = t;
+        $("back").disabled = busy() || i === 0;
+        $("next").disabled = busy() || i === cues.length - 1;
+      }
+      function controls(next) {
+        mode = next;
+        document.body.dataset.mode = next;
+        const labels = {
+          ready: "Ready",
+          practice: "Rehearsing",
+          count: "Get ready",
+          mic: "Waiting for mic",
+          recording: "Recording",
+          saving: "Saving",
+        };
+        statusText.textContent = paused ? "Paused" : labels[next];
+        const locked = busy();
+        $("record").hidden = locked || live();
+        $("practice").hidden = locked || live();
+        $("record").disabled = !ready || !supported;
+        $("practice").disabled = !ready;
+        $("pause").hidden = !live();
+        $("pause").textContent = paused ? "Resume" : "Pause";
+        $("stop").hidden = !live() && mode !== "count" && mode !== "mic";
+        $("stop").textContent = recording()
+          ? "Finish take"
+          : mode === "practice"
+            ? "End rehearsal"
+            : "Cancel";
+        $("count").hidden = mode !== "count";
+        slider.disabled = locked || !ready;
+        speed.disabled = locked;
+        $("home").disabled = locked || !ready;
+        $("download").hidden = !takes.length || locked || live();
+        $("takes").hidden = $("download").hidden;
+        $("meter").hidden = !analyser || !locked;
+        renderLine();
+      }
+      function jump(to) {
+        if (!busy() && ready) {
+          film.currentTime = Math.max(0, Math.min(to, 106.99));
+          renderLine();
+        }
+      }
+      $("home").onclick = () => jump(0);
+      $("back").onclick = () => jump(cues[Math.max(idx - 1, 0)][0]);
+      $("next").onclick = () =>
+        jump(cues[Math.min(idx + 1, cues.length - 1)][0]);
+      slider.oninput = () => jump(Number(slider.value));
+      speed.onchange = () => {
+        film.playbackRate = rate();
+        renderLine();
+      };
+      function draw() {
+        if (film.readyState >= 2)
+          ctx.drawImage(film, 0, 0, canvas.width, canvas.height);
+      }
+      function loop() {
+        cancelAnimationFrame(frame);
+        if (!live() && mode !== "count") return;
+        if (analyser) {
+          analyser.getByteTimeDomainData(samples);
+          let peak = 0;
+          for (const v of samples) peak = Math.max(peak, Math.abs(128 - v));
+          $("level").style.width = Math.min(100, peak * 2.3) + "%";
+        }
+        if (!paused && live()) {
+          renderLine();
+          if (recording()) draw();
+        }
+        frame = requestAnimationFrame(loop);
+      }
+      function cleanup() {
+        clearInterval(countdown);
+        cancelAnimationFrame(frame);
+        const tracks = new Set([
+          ...(voice?.getTracks() || []),
+          ...(output?.getTracks() || []),
+        ]);
+        for (const a of tracks) {
+          a.onended = null;
+          a.stop();
+        }
+        if (meter) meter.close().catch(() => {});
+        meter = analyser = voice = output = recorder = null;
+        paused = false;
+      }
+      function reset(message) {
+        armed++;
+        film.pause();
+        cleanup();
+        controls("ready");
+        note.textContent = message;
+      }
+      function chooseTake() {
+        const chosen = takes[Number(take.value)];
+        review.src = chosen.url;
+        for (const id of ["download", "saveTake"]) {
+          const a = $(id);
+          a.href = chosen.url;
+          a.download = chosen.file;
+          a.onclick = () => {
+            chosen.saved = true;
+          };
+        }
+        $("download").textContent = "Save " + chosen.ext.toUpperCase();
+      }
+      take.onchange = chooseTake;
+      function finish(reason = "") {
+        if (mode === "saving" || mode === "ready") return;
+        const capture = recording();
+        film.pause();
+        clearInterval(countdown);
+        cancelAnimationFrame(frame);
+        if (!capture) {
+          const msg =
+            mode === "practice"
+              ? "Rehearsal finished. Record voice starts at the beginning."
+              : "Recording cancelled.";
+          reset(reason || msg);
+          return;
+        }
+        paused = false;
+        controls("saving");
+        stalled = !!reason;
+        if (recorder.state !== "inactive") recorder.stop();
+      }
+      $("stop").onclick = () => finish();
+      film.onended = () => finish();
+      film.onseeked = renderLine;
+      film.ontimeupdate = () => {
+        if (!live()) renderLine();
+      };
+      film.onerror = () => {
+        ready = false;
+        if (live()) finish("Playback stopped.");
+        note.textContent =
+          "The demo could not load. Open the complete Twiggy Voice Studio file in Chrome or Edge.";
+      };
+      $("practice").onclick = async () => {
+        if (live() || busy()) return;
+        review.pause();
+        if (film.currentTime >= 106.8) film.currentTime = 0;
+        film.playbackRate = rate();
+        controls("practice");
+        note.textContent =
+          "Rehearsal · The microphone is off. Use the timeline or jump between lines.";
+        try {
+          await film.play();
+          loop();
+        } catch {
+          reset("Playback failed. Try again in a desktop browser.");
+        }
+      };
+      function getRecorder(stream) {
+        const formats = [
+          "video/mp4;codecs=avc1.42E01F,mp4a.40.2",
+          "video/mp4;codecs=avc1.4D401F,mp4a.40.2",
+          "video/mp4",
+          "video/webm;codecs=vp8,opus",
+          "video/webm",
+        ];
+        for (const mimeType of formats) {
+          if (!MediaRecorder.isTypeSupported(mimeType)) continue;
+          try {
+            return new MediaRecorder(stream, {
+              mimeType,
+              videoBitsPerSecond: 5500000,
+              audioBitsPerSecond: 128000,
+            });
+          } catch {}
+        }
+        return new MediaRecorder(stream);
+      }
+      async function startTake(id) {
+        if (id !== armed || mode !== "count") return;
+        try {
+          draw();
+          output = canvas.captureStream(30);
+          output.addTrack(voice.getAudioTracks()[0]);
+          recorder = getRecorder(output);
+          const parts = [];
+          stalled = false;
+          recorder.ondataavailable = (e) => {
+            if (e.data.size) parts.push(e.data);
+          };
+          recorder.onerror = () => {
+            stalled = true;
+            finish("Capture interrupted.");
+          };
+          recorder.onstop = () => {
+            const type = parts[0]?.type || recorder.mimeType || "video/webm";
+            const ext = type.includes("mp4") ? "mp4" : "webm";
+            if (!parts.length) {
+              reset(
+                "No video was recorded. Please try a short take in Chrome or Edge.",
+              );
+              return;
+            }
+            const blob = new Blob(parts, { type });
+            const number = takes.length + 1;
+            takes.push({
+              url: URL.createObjectURL(blob),
+              ext,
+              file: "Twiggy-Genie-take-" + number + "." + ext,
+              saved: false,
+            });
+            take.add(
+              new Option(
+                "Take " +
+                  number +
+                  " · " +
+                  (blob.size / 1048576).toFixed(1) +
+                  " MB",
+                number - 1,
+              ),
+            );
+            take.value = String(number - 1);
+            chooseTake();
+            reset(
+              stalled
+                ? "Recording was interrupted. Review the partial take below."
+                : "Take saved in this tab. Check your voice below and download the video before closing.",
+            );
+            $("record").textContent = "● New take";
+            film.currentTime = 0;
+          };
+          controls("recording");
+          note.textContent =
+            "Read the highlighted words. Keep this tab visible. The recording stops at the end.";
+          recorder.start(1000);
+          draw();
+          await film.play();
+          loop();
+        } catch {
+          if (recorder?.state === "recording") finish("Capture interrupted.");
+          else
+            reset(
+              "Couldn’t start the recorder. Try desktop Chrome or Edge with microphone access.",
+            );
+        }
+      }
+      $("record").onclick = async () => {
+        if (mode !== "ready" || !ready) return;
+        review.pause();
+        film.pause();
+        film.currentTime = 0;
+        film.playbackRate = rate();
+        const id = ++armed;
+        controls("mic");
+        note.textContent =
+          "Allow microphone access to start the three-second countdown.";
+        try {
+          const input = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            },
+            video: false,
+          });
+          if (id !== armed) {
+            input.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          voice = input;
+          voice.getAudioTracks()[0].onended = () =>
+            finish("The microphone disconnected.");
+          try {
+            meter = new AudioContext();
+            analyser = meter.createAnalyser();
+            analyser.fftSize = 256;
+            meter.createMediaStreamSource(voice).connect(analyser);
+            samples = new Uint8Array(analyser.fftSize);
+            meter.resume().catch(() => {});
+          } catch {
+            analyser = null;
+          }
+          let remaining = 3;
+          $("beat").textContent = remaining;
+          controls("count");
+          loop();
+          note.textContent =
+            "Get ready. Start speaking when the countdown disappears.";
+          countdown = setInterval(() => {
+            remaining--;
+            if (remaining > 0) {
+              $("beat").textContent = remaining;
+              return;
+            }
+            clearInterval(countdown);
+            startTake(id);
+          }, 1000);
+        } catch {
+          if (id === armed)
+            reset(
+              "Microphone unavailable. Allow this tab to use your microphone or choose Rehearse.",
+            );
+        }
+      };
+      function pauseNow() {
+        if (!live() || paused) return;
+        paused = true;
+        film.pause();
+        if (recorder?.state === "recording") recorder.pause();
+        controls(mode);
+        note.textContent = "Paused. Resume when you’re ready to keep reading.";
+      }
+      $("pause").onclick = async () => {
+        if (!paused) return pauseNow();
+        paused = false;
+        if (recorder?.state === "paused") recorder.resume();
+        controls(mode);
+        try {
+          await film.play();
+          note.textContent = recording()
+            ? "Recording your narration."
+            : "Rehearsal · Microphone off.";
+        } catch {
+          pauseNow();
+        }
+      };
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          if (mode === "count") finish();
+          else pauseNow();
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (
+          ["INPUT", "SELECT", "BUTTON", "A", "VIDEO"].includes(
+            e.target.tagName,
+          ) ||
+          e.repeat
+        )
+          return;
+        if (e.code === "Space") {
+          e.preventDefault();
+          if (live()) $("pause").click();
+          else if (!busy()) $("practice").click();
+        }
+        if (e.key === "ArrowLeft") $("back").click();
+        if (e.key === "ArrowRight") $("next").click();
+      });
+      window.addEventListener("beforeunload", (e) => {
+        if (busy() || takes.some((v) => !v.saved)) {
+          e.preventDefault();
+          e.returnValue = true;
+        }
+      });
+      window.addEventListener("pagehide", (e) => {
+        if (!e.persisted) {
+          cleanup();
+          takes.forEach((a) => URL.revokeObjectURL(a.url));
+        }
+      });
+      if (location.protocol === "file:") $("manual").hidden = true;
+      film.onloadeddata = () => {
+        if (ready) return;
+        ready = true;
+        controls("ready");
+        if (!supported)
+          note.textContent =
+            "Rehearsal is available. Open in desktop Chrome or Edge for voice recording.";
+      };
+      renderLine();
+      const encoded = $("source").textContent.trim();
+      if (encoded.startsWith("__")) film.src = "../Twiggy-walkthrough.mp4";
+      else {
+        const parts = [];
+        for (let i = 0; i < encoded.length; i += 65536) {
+          const data = atob(encoded.slice(i, i + 65536)),
+            bytes = new Uint8Array(data.length);
+          for (let k = 0; k < bytes.length; k++) bytes[k] = data.charCodeAt(k);
+          parts.push(bytes);
+        }
+        film.src = URL.createObjectURL(new Blob(parts, { type: "video/mp4" }));
+        $("source").remove();
+      }
+    </script>
+  </body>
+</html>
