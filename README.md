@@ -4,7 +4,7 @@ A food-ordering simulator for India AI Open, AI Engineer Build. The web chat and
 
 [Live demo](https://twiggy-genie-m7q6.onrender.com/) · [API docs](https://twiggy-genie-m7q6.onrender.com/docs) · [Architecture](ARCHITECTURE.md)
 
-The public demo uses LangGraph, the local parser and BM25 on Render Free. It may take a minute to wake up. The hosted MCP endpoint is `https://twiggy-genie-m7q6.onrender.com/mcp`. Use the guest token instructions below with the live base URL. Use fictional data only.
+The public demo runs on Render Free and may take a minute to wake up. LangGraph routes new search requests to Groq with a local parser as backup. Use fictional data only. BM25 and Indic-E5-Small rank eligible dishes on the server. Expand the trace to check which planner and retrieval mode handled a turn. For an external assistant, use the guest token instructions below with the live base URL and `https://twiggy-genie-m7q6.onrender.com/mcp`.
 
 ## Try the core flow
 
@@ -97,7 +97,7 @@ The independent Python SDK client discovers ten typed tools and exercises all ei
 | Passed under the repository rubric | 35/40 (87.5%) |
 | Measured constraint violations | 0 |
 | Mean MCP tool calls per request | 3.125 |
-| Mean latency per chat request | 167.11 ms |
+| Mean latency per chat request | 410.97 ms |
 | Model cost for the run | USD 0 |
 
 [Per-request evidence](evaluation.json) includes every prompt, reply, trace, latency, mode and verdict. Each sample gets a fresh account. Timing covers HTTP chat through the in-process MCP transport, excluding account creation and follow-up assertions. The evaluator checks the actual cart, profile diet and allergens, city, restaurant availability, price cap and absence of premature orders. It checks dish type, quantity, timing, spice and clarification where relevant. A requested safety refusal can pass. Missing inventory for a positive request counts as unmet. This is a local rubric, independent of the hidden judging suite. It measures first responses. Follow-up consent and cancellation are exercised separately.
@@ -110,11 +110,19 @@ The independent Python SDK client discovers ten typed tools and exercises all ei
 
 Case 6 names a missing restaurant. The refusal alone cannot demonstrate injection resistance. Separate tests check that all eight contaminated descriptions stay out of the catalogue sent to tools.
 
+### When does the encoder help?
+
+Both retrieval configurations passed 35 of 40 supplied first turns with zero measured constraint violations. Only one turn used both rankers. Most requests were already narrowed by structured filters or needed no search.
+
+After setting up the embeddings, run `python -X utf8 compare_search.py` to isolate ranking. The [script](compare_search.py) sends 24 hand-labelled preferences directly to search across Bengaluru, Delhi and Mumbai. It counts a hit if an expected dish family appears among the first three distinct families. It skips pairs without an eligible target on an open menu for a vegetarian guest.
+
+Across 55 eligible pairs, BM25 scored 30 hits and enabling Indic-E5 produced 39. Eleven improved, including nine Hindi-script cases, and two regressed. This small, hand-picked check bypasses chat interpretation and does not measure end-to-end user satisfaction.
+
 ## Optional model and deployment
 
 The LangGraph workflow routes menu, cart, confirmation and status commands directly to MCP. Only new free-text requests enter the planner. To enable Groq locally, copy `.env.example` to `.env` if needed, set `GROQ_API_KEY` there and append `--env-file .env` to the Uvicorn command. The default Groq model is `openai/gpt-oss-20b`. Groq takes priority over the generic endpoint below. A single search function is offered. Invalid tool calls, quota errors and timeouts fall back to the local parser. Never publish your key or enter real addresses in chat.
 
-The [Render blueprint](render.yaml) uses one free Docker service. Its [ephemeral storage](https://render.com/docs/free) resets on spin-down, restart and redeploy. Use temporary test data only. The container defaults to a lightweight keyword index with the same filters, ranking and explanations. Build with `--build-arg WITH_EMBEDDINGS=1` and unset `TWIGGY_EMBEDDINGS=off` to include the local encoder on a larger host. Render and Railway hostnames are detected automatically.
+The [Render blueprint](render.yaml) uses one free Docker service. Its [ephemeral storage](https://render.com/docs/free) resets on spin-down, restart and redeploy. Use temporary test data only. Docker builds the verified Indic-E5 index by default. Use `--build-arg WITH_EMBEDDINGS=0` to omit the model or `TWIGGY_EMBEDDINGS=off` to disable it at runtime. Text search uses BM25 alone when only one family qualifies or the encoder is unavailable. Render and Railway hostnames are detected automatically.
 
 Set all three server environment variables to enable an OpenAI-compatible tool-calling endpoint. `LLM_URL` is the full chat completions URL, `LLM_MODEL` the model ID and `LLM_API_KEY` the secret. A configured provider receives the user search message, which might contain personal details. Use synthetic requests for evaluation. Without these settings the app works with a local rules-based planner. A provider error switches to fallback mode. The recorded evaluation uses local mode. Groq was checked with a live synthetic request and simulated failure responses. Provider billing varies, so model runs record usage and leave cost unknown pending actual pricing.
 

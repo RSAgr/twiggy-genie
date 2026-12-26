@@ -2,7 +2,7 @@
 
 ## Show the core flow first
 
-Open the [live app](https://twiggy-genie-m7q6.onrender.com/) ahead of recording so it can wake up. Start with a fresh guest. Click Browse menus, choose a restaurant and add one dish. Point out the total, address and explicit confirmation. Confirm the simulated order. Show the empty bag and wait for the first automatic status change. The live app uses BM25 and local parsing. Use the local demo for Groq and hybrid retrieval, and show the actual mode reported in the trace.
+Open the [live app](https://twiggy-genie-m7q6.onrender.com/) ahead of recording so it can wake up. Start with a fresh guest. Click Browse menus, choose a restaurant and add one dish. Point out the total, address and explicit confirmation. Confirm the simulated order. Show the empty bag and wait for the first automatic status change. For a second example, ask “Do you have dosa?” Show the options and the unchanged bag, then expand the trace to show which planner and ranker ran.
 
 ## Optional five-minute demonstration
 
@@ -24,7 +24,11 @@ A vague request, missing reference or unavailable dish needs clarification. Brow
 Missing inventory originally led to generic refusals. The revised flow runs a second search when possible and displays alternatives with the quantity, diet, exclusions and budget preserved. The user still chooses whether to substitute. The pass count stayed at 35. Tool calls rose from 2.7 to 3.125 per request. This is a usability improvement with a measurable cost.
 
 **What is the AI doing?**  
-The local planner extracts constraints. For text retrieval, a local Indic-E5 encoder and BM25 rank families before per-listing scores and order-history boosts. Ask “Kuch chatpata dikhao 300 ke andar” and expand the trace. The model never approves checkout. Groq was tested locally on a synthetic request. Direct menu browsing and order approval skip the model.
+Groq proposes search filters and local rules validate them. The local parser can also work independently. Try “Kuch chatpata dikhao 300 ke andar” in a fresh Bengaluru guest session. Expand the trace. Hybrid means BM25 and Indic-E5 both contributed to ranking. When just one dish family qualifies, BM25 is enough. Direct menu browsing and order approval skip Groq.
+
+**Did I train a recommendation model?**
+
+I used a pretrained Indic-E5-Small encoder. I combine its semantic matches with BM25 keyword matches and boost dishes and cuisines from past orders. On a separate check of 55 preference and city combinations, enabling the encoder improved top-three hits from 30 to 39. The supplied task score stayed at 35 out of 40. K-means is a possible future experiment.
 
 **What failure can I reproduce?**
 

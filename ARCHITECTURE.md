@@ -27,7 +27,7 @@ Chat tracking ◀────────── authenticated SSE ◀───�
 
 1. Apply city, restaurant availability, diet, listed allergens, price, spice, ETA and mandatory dish filters. Preserve every ID. The dataset includes spice 0, so unrestricted menus start at zero.
 2. Keep explicit name matches strict. Reviewed aliases cover all 46 dish families. Where a taste preference has matching tags among eligible options, limit suggestions to those matches. No ranking signal can override eligibility.
-3. For text queries, score eligible families using BM25 and cosine similarity over mean-pooled, normalized 384-dimensional Indic-E5 vectors. Each channel contributes 90 / (8 + rank). Equal values share a rank. The small family set allows exact matrix multiplication. If the index is absent or disabled, use BM25. Structured requests can run with filters alone.
+3. When a text query has multiple eligible families, combine BM25 and cosine similarity over mean-pooled, normalized 384-dimensional Indic-E5 vectors. Each channel contributes 90 / (8 + rank). Equal values share a rank. The small family set allows exact matrix multiplication. Use BM25 alone for a single family, a missing or disabled index, or an encoder failure. Structured requests can run with filters alone.
 4. Add a history boost from the latest 20 orders. Each non-cancelled order contributes at most once per family and cuisine, weighted by 0.8 raised to its recency index. Family and cuisine bonuses are capped at eight and four points respectively. These are manual weights. Return reasons from actual profile, history and listing fields.
 
 ## LangGraph execution
@@ -50,4 +50,4 @@ The lifecycle derives from the timestamp. Each simulated minute takes three seco
 
 SQLite keeps setup simple and supports this single-instance demo. Moving to multiple replicas would require shared transactional storage and cross-worker turn coordination. City-centre coordinates are a fallback, with no address geocoding. Menu labels are simulated and provide no real-world allergy assurance. The local parser covers common dish requests, basic Hinglish phrases and edits. It can miss unfamiliar foods, negation and compound requests. Saved profile constraints remain authoritative. Use a live provider and paraphrased multi-turn tests before making broader claims.
 
-Compare the hybrid and keyword-only modes on unseen paraphrases before claiming relevance gains. Four of the 40 recorded first turns reported hybrid retrieval. The corpus repeats 13 English phrasings. Keep the sample requests out of training.
+One of the 40 recorded first turns used both rankers. The corpus repeats 13 English phrasings. [The separate preference check](compare_search.py) bypasses the chat planner and compares the top three distinct dish families against hand-picked targets. Test unseen multi-turn requests before drawing conclusions about chat quality.
