@@ -2,7 +2,7 @@
 
 India AI Open · Official v1 catalogue · 120 restaurants · 3,000 listings · 40 sample requests
 
-**First fix to test** — 401 of 2,775 open listings (14.5%) are missing from the default menu across 57 restaurants. The guide defines spice as 1–5, but the files contain 430 zeros. Of those, 401 are missing from open menus. Preserve the source value. Allow zero when no spice preference is given, and keep it out of explicit spicy searches. Confirm what zero means before labelling it mild.
+**Current menu audit** — 0 of 2,775 open listings (0.0%) are missing from the default menu across 0 restaurants. The guide defines spice as 1–5, but the files contain 430 zeros. The previous minimum of 1 hid 401 open listings, including 225 desserts. The default now preserves raw zeros. Spicy requests still require level 4 or 5.
 
 ## 1. Data integrity
 
@@ -18,14 +18,14 @@ There are 111 open and 9 closed restaurants. Each city has 20 restaurants before
 
 | City | Open | Listings | Shown | Skipped | Median | Below ₹300 | Jain |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Bengaluru | 18 | 450 | 329 | 121 | ₹228 | 345 | 140 |
-| Chennai | 19 | 475 | 439 | 36 | ₹319 | 223 | 130 |
-| Delhi | 18 | 450 | 379 | 71 | ₹231 | 308 | 82 |
-| Hyderabad | 19 | 475 | 432 | 43 | ₹341 | 153 | 146 |
-| Mumbai | 18 | 450 | 409 | 41 | ₹322 | 218 | 114 |
-| Pune | 19 | 475 | 386 | 89 | ₹228 | 367 | 113 |
+| Bengaluru | 18 | 450 | 450 | 0 | ₹228 | 345 | 140 |
+| Chennai | 19 | 475 | 475 | 0 | ₹319 | 223 | 130 |
+| Delhi | 18 | 450 | 450 | 0 | ₹231 | 308 | 82 |
+| Hyderabad | 19 | 475 | 475 | 0 | ₹341 | 153 | 146 |
+| Mumbai | 18 | 450 | 450 | 0 | ₹322 | 218 | 114 |
+| Pune | 19 | 475 | 475 | 0 | ₹228 | 367 | 113 |
 
-The menu check calls commerce.search separately for each restaurant, as get_menu does, to avoid the four-item search preview. For example, R001’s Idli Sambar (Regular) (D0013, ₹286) has spice 0. Its visibility in the unrestricted menu is **hidden**. Across all open dessert listings, 225 of 300 are skipped.
+The menu check calls commerce.search separately for each restaurant, as get_menu does, to avoid the four-item search preview. For example, R001’s Idli Sambar (Regular) (D0013, ₹286) has spice 0. Its visibility in the unrestricted menu is **shown**. Across all open dessert listings, 0 of 300 are skipped.
 
 ### Open restaurants by cuisine
 

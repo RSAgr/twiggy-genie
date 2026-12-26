@@ -302,7 +302,7 @@ async def respond(uid, text, state, tool, meta):
     if (
         not f.query
         and not f.cuisine
-        and f.min_spice == 1
+        and f.min_spice == 0
         and f.max_spice == 5
         and not (
             f.max_price
@@ -331,7 +331,7 @@ async def respond(uid, text, state, tool, meta):
         if "less spicy" in t or "milder" in t:
             f.query = ""
             f.max_spice = old["spice_level"] - 1
-            if f.max_spice < 1:
+            if f.max_spice < 0:
                 return answer(
                     "refused", "That dish is already at the lowest spice level."
                 )

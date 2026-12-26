@@ -24,6 +24,36 @@ def token(client, **kw):
     }
 
 
+def test_menu_coverage_and_spice(client):
+    shown = set()
+    for rid, restaurant in c.restaurants.items():
+        profile = s.Profile(city=restaurant["city"], diet="nonveg")
+        result = c.search(profile, c.Filters(restaurant_id=rid))
+        shown.update(d.id for menu in result.restaurants for d in menu.matches)
+    expected = {
+        d["id"]
+        for d in c.dishes.values()
+        if c.restaurants[d["restaurant_id"]]["is_open"]
+    }
+    assert len(shown) == len(expected)
+    assert shown == expected
+    auth = token(client)
+    for filters, expected_match in [
+        ({}, True),
+        ({"max_spice": 0}, True),
+        ({"min_spice": 1}, False),
+    ]:
+        results = client.post(
+            "/api/search", headers=auth, json={"restaurant_id": "R001", **filters}
+        ).json()
+        assert (
+            any(
+                d["id"] == "D0013" for r in results["restaurants"] for d in r["matches"]
+            )
+            == expected_match
+        )
+
+
 def test_http(client):
     a, b = token(client), token(client)
     assert client.post("/mcp").status_code == 401
@@ -44,9 +74,12 @@ def test_http(client):
         )
         return r.json()["result"]
 
-    assert (
-        call("get_menu", {"restaurant_id": "R001"})["structuredContent"]["id"] == "R001"
-    )
+    for tool in ("get_menu", "search_restaurants"):
+        menu = call(tool, {"restaurant_id": "R001"})["structuredContent"]
+        if tool == "search_restaurants":
+            menu = menu["restaurants"][0]
+        assert menu["id"] == "R001"
+        assert "D0013" in {d["id"] for d in menu["matches"]}
     assert (
         call("add_to_cart", {"dish_id": "D0001"})["structuredContent"]["total"] == 343
     )

@@ -101,8 +101,9 @@ class Filters(BaseModel):
     min_rating: float = Field(default=0, ge=0, le=5)
     max_price: int | None = Field(default=None, gt=0)
     max_eta_minutes: int | None = Field(default=None, gt=0)
-    min_spice: int = Field(default=1, ge=1, le=5)
-    max_spice: int = Field(default=5, ge=1, le=5)
+    # v1 includes 430 zero values despite the guide's 1–5 range.
+    min_spice: int = Field(default=0, ge=0, le=5)
+    max_spice: int = Field(default=5, ge=0, le=5)
     quantity: int = Field(default=1, ge=1, le=50)
     restaurant_id: str | None = None
 

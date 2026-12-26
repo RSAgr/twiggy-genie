@@ -329,7 +329,7 @@ def make_report(data, archive):
 
 India AI Open · Official v1 catalogue · {len(rs)} restaurants · {len(ds):,} listings · {len(ts)} sample requests
 
-**First fix to test** — {issue} The guide defines spice as 1–5, but the files contain {zero} zeros. Of those, {sum(d["spice_level"] == 0 for d in omitted)} are missing from open menus. Preserve the source value. Allow zero when no spice preference is given, and keep it out of explicit spicy searches. Confirm what zero means before labelling it mild.
+**Current menu audit** — {issue} The guide defines spice as 1–5, but the files contain {zero} zeros. The previous minimum of 1 hid 401 open listings, including 225 desserts. The default now preserves raw zeros. Spicy requests still require level 4 or 5.
 
 ## 1. Data integrity
 

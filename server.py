@@ -77,12 +77,12 @@ def search_restaurants(
     max_price: int | None = None,
     min_rating: float = 0,
     max_eta_minutes: int | None = None,
-    min_spice: int = 1,
+    min_spice: int = 0,
     max_spice: int = 5,
     quantity: int = 1,
     restaurant_id: str | None = None,
 ) -> c.Results:
-    """Find open restaurants in your city and ranked matching dishes. Price covers requested quantity in INR. Ratings apply to restaurants. Spice ranges from 1 to 5. Your profile is always enforced."""
+    """Find open restaurants in your city and ranked matching dishes. Price covers requested quantity in INR. Ratings apply to restaurants. Spice ranges from 0 to 5. Your profile is always enforced."""
     f = c.Filters(
         query=query,
         cuisine=cuisine,
