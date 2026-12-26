@@ -662,14 +662,18 @@
         [
           85,
           "Tool trace",
-          "Let’s open the trace. In this local demo, Groq interprets my request and LangGraph routes the search.",
+          "In this local demo, Groq interprets my request. LangGraph then calls the search tool through MCP.",
         ],
         [
           94,
           "Tool trace",
-          "I combine keyword and semantic search. The menu supplies the prices, and only I can approve checkout.",
+          "I combine keyword search with Indic E5, a pretrained machine learning model that matches dishes by meaning.",
         ],
-        [102.6, "Closing", "That’s Twiggy Genie. Thanks for watching."],
+        [
+          102.6,
+          "Next step",
+          "Next, I’ll test K-means for personalization. Thanks for watching!",
+        ],
       ];
       const $ = (id) => document.getElementById(id);
       const film = $("demo"),
