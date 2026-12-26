@@ -8,11 +8,12 @@ RUN npm run build
 FROM python:3.14-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TWIGGY_DB=/state/genie.sqlite PORT=8878
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 ca-certificates && apt-get clean
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && mkdir /state && chown 10001:10001 /state
 COPY embeddings.py retrieval.py ./
 COPY data/ data/
-ARG WITH_EMBEDDINGS=1
+ARG WITH_EMBEDDINGS=0
 RUN if [ "$WITH_EMBEDDINGS" = "1" ]; then python embeddings.py; fi
 COPY server.py store.py commerce.py genie.py ./
 COPY --from=ui /ui/dist/ frontend/dist/

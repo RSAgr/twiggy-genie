@@ -246,30 +246,55 @@ function Response({
           <BadgeCheck size={15} /> {item.reasons.join(" · ")}
         </p>
       )}
-      {item.options?.map((d, i) => (
-        <button
-          key={d.id}
-          className="choice"
-          disabled={disabled}
-          onClick={() => ask("option " + (i + 1))}
-        >
-          <span className="row">
-            <b>
-              {d.quantity > 1 ? d.quantity + " × " : ""}
-              {d.name}
-            </b>
-            <b>₹{d.quantity * d.price}</b>
-          </span>
-          <span>
-            {d.restaurant} · {d.eta_minutes} min · Spice {d.spice_level}/5
-          </span>
-          <span className="why">{d.reasons.join(" · ")}</span>
-          <span>
-            Listed allergens · {d.allergens.map(label).join(", ") || "None"}
-          </span>
-          <span className="add">+ Add to bag</span>
-        </button>
-      ))}
+      {!!item.restaurants?.length && (
+        <div className="menuList">
+          {item.restaurants.map((r) => (
+            <button
+              className="choice"
+              key={r.id}
+              disabled={disabled}
+              onClick={() => ask("Menu " + r.id)}
+            >
+              <span className="row">
+                <b>{r.name}</b>
+                <b>★ {r.rating}</b>
+              </span>
+              <span className="row">
+                {r.cuisine}
+                <span className="add">View menu →</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      {!!item.options?.length && (
+        <div className="menuList">
+          {item.options.map((d, i) => (
+            <button
+              key={d.id}
+              className="choice"
+              disabled={disabled}
+              onClick={() => ask("option " + (i + 1))}
+            >
+              <span className="row">
+                <b>
+                  {d.quantity > 1 ? d.quantity + " × " : ""}
+                  {d.name}
+                </b>
+                <b>₹{d.quantity * d.price}</b>
+              </span>
+              <span>
+                {d.restaurant} · {d.eta_minutes} min · Spice {d.spice_level}/5
+              </span>
+              <span className="why">{d.reasons.join(" · ")}</span>
+              <span>
+                Listed allergens · {d.allergens.map(label).join(", ") || "None"}
+              </span>
+              <span className="add">+ Add to bag</span>
+            </button>
+          ))}
+        </div>
+      )}
       {["preview", "reconfirm"].includes(item.action) && (
         <div>
           <button data-ask="yes" disabled={disabled} onClick={() => ask("yes")}>
@@ -292,6 +317,12 @@ function Response({
                   ? "BM25 + Indic-E5"
                   : item.retrieval)}
           </summary>
+          {item.steps && (
+            <p>
+              LangGraph · {item.steps.join(" → ")}
+              {item.model && " · " + item.model}
+            </p>
+          )}
           {item.timings.map((t, i) => (
             <div className="row" key={i}>
               <code>
@@ -420,7 +451,15 @@ function App() {
     return () => ctl.abort();
   }, [active]);
   useEffect(() => {
-    if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
+    const list = feed.current;
+    if (!list) return;
+    const last = list.lastElementChild;
+    if (!activity && last && last.clientHeight > list.clientHeight * 0.7)
+      list.scrollTop +=
+        last.getBoundingClientRect().top -
+        list.getBoundingClientRect().top -
+        12;
+    else list.scrollTop = list.scrollHeight;
   }, [items, activity]);
   async function ask(text: string) {
     if (!text.trim() || busy || !profile) return;
@@ -553,6 +592,15 @@ function App() {
               }
             }}
           >
+            <button
+              type="button"
+              id="menus"
+              disabled={busy || !profile}
+              onClick={() => ask("Browse menus")}
+            >
+              <Soup size={17} />
+              <span>Browse </span>menus
+            </button>
             <input
               id="text"
               aria-label="Message Genie"

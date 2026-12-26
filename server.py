@@ -20,7 +20,11 @@ import store as s
 
 hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*", "testserver"]
 origins = ["http://localhost:*", "http://127.0.0.1:*"]
-if public := os.getenv("PUBLIC_HOST"):
+if (
+    public := os.getenv("PUBLIC_HOST")
+    or os.getenv("RENDER_EXTERNAL_HOSTNAME")
+    or os.getenv("RAILWAY_PUBLIC_DOMAIN")
+):
     hosts.append(public)
     origins.append("https://" + public)
 

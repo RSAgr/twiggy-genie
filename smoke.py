@@ -31,6 +31,20 @@ async def main(base):
         http.headers["Authorization"] = (
             "Bearer " + response.raise_for_status().json()["token"]
         )
+
+        async def chat(text):
+            response = await http.post(base + "/api/chat", json={"text": text})
+            return response.raise_for_status().json()
+
+        places = await chat("Browse menus")
+        menu = await chat("Menu " + places["restaurants"][0]["id"])
+        preview = await chat("option 1")
+        assert preview["cart"]["items"][0]["id"] == menu["options"][0]["id"]
+        placed = await chat("yes")
+        order_id = placed["order"]["order_id"]
+        assert (await chat("status"))["order"]["order_id"] == order_id
+        assert not (await http.get(base + "/api/cart")).json()["items"]
+        print("Menu, cart, confirmed order and status OK")
         stream = (
             await http.post(
                 base + "/api/chat",

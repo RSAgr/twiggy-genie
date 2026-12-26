@@ -5,9 +5,14 @@ import json
 import os
 import re
 import time
-from typing import get_args
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import TypedDict, get_args
 
 import httpx
+from groq import AsyncGroq, GroqError
+from langgraph.graph import END, START, StateGraph
+from langgraph.runtime import Runtime
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from pydantic import BaseModel, Field, ValidationError
@@ -159,10 +164,15 @@ def reserve_model_call():
 async def interpret(text, meta):
     """Optional tool-calling model for richer phrasing. No IDs, tools with side effects, or profile data sent."""
     local = parse(text)
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
     key = os.getenv("LLM_API_KEY")
     url = os.getenv("LLM_URL")
-    model = os.getenv("LLM_MODEL")
-    if not (key and model and url):
+    model = (
+        (os.getenv("GROQ_MODEL") or "openai/gpt-oss-20b")
+        if groq_key
+        else os.getenv("LLM_MODEL")
+    )
+    if not groq_key and not (key and model and url):
         return local
     if not reserve_model_call():
         meta["mode"] = "local-limit"
@@ -189,13 +199,30 @@ async def interpret(text, meta):
         "tool_choice": {"type": "function", "function": {"name": "search_restaurants"}},
     }
     try:
-        async with httpx.AsyncClient(timeout=8) as client:
-            reply = await client.post(
-                url, headers={"Authorization": "Bearer " + key}, json=payload
-            )
-            data = reply.raise_for_status().json()
-        meta.update(mode="model", usage=data.get("usage", {}))
-        call = data["choices"][0]["message"]["tool_calls"][0]["function"]
+        if groq_key:
+            async with AsyncGroq(
+                api_key=groq_key,
+                base_url="https://api.groq.com",
+                max_retries=0,
+                timeout=8,
+            ) as client:
+                reply = await client.chat.completions.create(
+                    **payload, max_completion_tokens=1024
+                )
+                data = reply.model_dump()
+        else:
+            async with httpx.AsyncClient(timeout=8) as client:
+                reply = await client.post(
+                    url, headers={"Authorization": "Bearer " + key}, json=payload
+                )
+                data = reply.raise_for_status().json()
+        meta.update(
+            mode="groq" if groq_key else "model",
+            model=model,
+            usage=data.get("usage") or {},
+        )
+        [selection] = data["choices"][0]["message"]["tool_calls"]
+        call = selection["function"]
         if call["name"] != "search_restaurants":
             raise ValueError()
         plan = c.Filters.model_validate_json(call["arguments"])
@@ -205,7 +232,7 @@ async def interpret(text, meta):
             set(plan.exclude_allergens + local.exclude_allergens)
         )
         return c.Filters.model_validate(merged)
-    except (httpx.HTTPError, KeyError, TypeError, ValueError, IndexError):
+    except (GroqError, httpx.HTTPError, KeyError, TypeError, ValueError, IndexError):
         meta["mode"] = "fallback"
         return local
 
@@ -215,27 +242,48 @@ def summary(q):
     return f"{lines} from {q['restaurant']} · ₹{q['total']} total · {q['eta_minutes']} min to {q['address']}."
 
 
-async def respond(uid, text, state, tool, meta):
-    t = text.strip().casefold().strip(".!? ")
+@dataclass
+class Context:
+    uid: int
+    text: str
+    state: dict
+    tool: Callable
+    meta: dict
 
-    def answer(action, message, **extra):
-        return {"action": action, "message": message, **extra}
 
-    async def review(reasons=None):
-        state.pop("options", None)
-        q = await tool("preview_order")
-        state.update(
-            quote=q["confirmation_id"],
-            high=q["requires_second_confirmation"],
-            again=False,
-        )
-        return answer(
-            "preview",
-            summary(q) + " Place this order? Say yes to confirm.",
-            reasons=reasons or [],
-            cart={k: v for k, v in q.items() if k != "confirmation_id"},
-        )
+class Turn(TypedDict, total=False):
+    bag: dict
+    filters: c.Filters
+    choice: dict
+    replace: str | None
+    limit: int | None
+    reply: dict
 
+
+def answer(action, message, **extra):
+    return {"reply": {"action": action, "message": message, **extra}}
+
+
+async def review(ctx, reasons=None):
+    tool, state = ctx.tool, ctx.state
+    state.pop("options", None)
+    q = await tool("preview_order")
+    state.update(
+        quote=q["confirmation_id"],
+        high=q["requires_second_confirmation"],
+        again=False,
+    )
+    return answer(
+        "preview",
+        summary(q) + " Place this order? Say yes to confirm.",
+        reasons=reasons or [],
+        cart={k: v for k, v in q.items() if k != "confirmation_id"},
+    )
+
+
+async def commands(turn: Turn, runtime: Runtime[Context]):
+    ctx = runtime.context
+    uid, t, state, tool = ctx.uid, ctx.text, ctx.state, ctx.tool
     if t in ("yes", "yes please", "confirm", "place order", "haan", "ha", "place it"):
         if not state.get("quote"):
             return answer(
@@ -291,7 +339,7 @@ async def respond(uid, text, state, tool, meta):
         "view cart",
         "review my bag",
     ):
-        return await review()
+        return await review(ctx)
     if t in ("my usual", "the usual", "reorder", "usual"):
         past = [o for o in c.history(uid) if o.status != "CANCELLED"]
         if not past:
@@ -306,7 +354,7 @@ async def respond(uid, text, state, tool, meta):
             )
         d = past[0].items[0]
         await tool("add_to_cart", dish_id=d.id, quantity=d.quantity)
-        return await review()
+        return await review(ctx)
     direct = re.fullmatch(r"set (d\d{4}) to (\d{1,2})", t)
     if direct:
         did = direct[1].upper()
@@ -321,7 +369,7 @@ async def respond(uid, text, state, tool, meta):
         if not updated["items"]:
             state.clear()
             return answer("cleared", "Your bag is empty.")
-        return await review()
+        return await review(ctx)
     change = re.fullmatch(
         r"(?:make (?:it|that)|change (?:it )?to)\s+(\d+|one|two|three|four)", t
     )
@@ -334,7 +382,7 @@ async def respond(uid, text, state, tool, meta):
             quantity=number(t, r"(?:it |that |to )(\w+)"),
             max_total=state.get("limit"),
         )
-        return await review()
+        return await review(ctx)
     pick = re.fullmatch(r"(?:add|choose|option) (\d+)", t)
     if pick:
         options = state.get("options", [])
@@ -347,8 +395,61 @@ async def respond(uid, text, state, tool, meta):
             quantity=d["quantity"],
             max_total=state.get("limit"),
         )
-        return await review(d.get("reasons"))
-    f = await interpret(t, meta)
+        return await review(ctx, d.get("reasons"))
+    restaurant = re.fullmatch(r"menu (r[0-9]{3})", t)
+    if restaurant or t in ("menu", "browse menus", "restaurants"):
+        state.pop("options", None)
+        if not items:
+            state.clear()
+        current = items[0]["restaurant_id"] if items else None
+        rid = restaurant[1].upper() if restaurant else current
+        if not rid:
+            found = await tool("search_restaurants")
+            places = [
+                {k: r[k] for k in ("id", "name", "rating", "cuisine")}
+                for r in found["restaurants"]
+            ]
+            return answer(
+                "restaurants",
+                "Choose an open restaurant."
+                if places
+                else "No open restaurants match your preferences.",
+                restaurants=places,
+            )
+        if current and rid != current:
+            return answer("clarify", "Clear your bag before switching restaurants.")
+        menu = await tool("get_menu", restaurant_id=rid)
+        options = [
+            {**d, "restaurant": menu["name"]}
+            for d in menu["matches"]
+            if c.diet_ok(d, state.get("diet"))
+            and not set(state.get("exclusions", [])).intersection(d["allergens"])
+            and (not state.get("limit") or d["price"] + bag["total"] <= state["limit"])
+        ]
+        state["options"] = options
+        return answer(
+            "menu",
+            menu["name"]
+            + (
+                " · Choose a dish."
+                if options
+                else " · No more dishes fit this bag’s limits."
+            ),
+            options=options,
+        )
+    return {"bag": bag}
+
+
+async def plan(turn: Turn, runtime: Runtime[Context]):
+    ctx = runtime.context
+    return {"filters": await interpret(ctx.text, ctx.meta)}
+
+
+async def search(turn: Turn, runtime: Runtime[Context]):
+    ctx = runtime.context
+    t, state, tool, meta = ctx.text, ctx.state, ctx.tool, ctx.meta
+    bag, f = turn["bag"], turn["filters"]
+    items = bag["items"]
     if (
         not f.query
         and not f.preference
@@ -457,20 +558,66 @@ async def respond(uid, text, state, tool, meta):
             "Here are my top matches. Pick a dish to add it.",
             options=state["options"],
         )
-    d = options[0]
-    if swap:
+    return {
+        "choice": options[0],
+        "limit": limit,
+        "replace": old["id"] if swap else None,
+    }
+
+
+async def edit(turn: Turn, runtime: Runtime[Context]):
+    tool = runtime.context.tool
+    d, limit, replace = turn["choice"], turn["limit"], turn["replace"]
+    if replace:
         await tool(
             "update_cart",
             dish_id=d["id"],
             quantity=d["quantity"],
-            replace_id=old["id"],
+            replace_id=replace,
             max_total=limit,
         )
     else:
         await tool(
             "add_to_cart", dish_id=d["id"], quantity=d["quantity"], max_total=limit
         )
-    return await review(d["reasons"])
+    return await review(runtime.context, d["reasons"])
+
+
+def build_graph():
+    graph = StateGraph(Turn, context_schema=Context)
+    graph.add_node("commands", commands)
+    graph.add_node("plan", plan)
+    graph.add_node("search", search)
+    graph.add_node("edit", edit)
+    graph.add_edge(START, "commands")
+    graph.add_conditional_edges(
+        "commands", lambda t: END if "reply" in t else "plan", [END, "plan"]
+    )
+    graph.add_edge("plan", "search")
+    graph.add_conditional_edges(
+        "search", lambda t: END if "reply" in t else "edit", [END, "edit"]
+    )
+    graph.add_edge("edit", END)
+    return graph.compile()
+
+
+workflow = build_graph()
+
+
+async def respond(uid, text, state, tool, meta):
+    ctx = Context(uid, text.strip().casefold().strip(".!? "), state, tool, meta)
+    meta["steps"] = []
+    reply = None
+    async for changes in workflow.astream(
+        {"bag": {}}, context=ctx, stream_mode="updates"
+    ):
+        for name, values in changes.items():
+            meta["steps"].append(name)
+            if "reply" in values:
+                reply = values["reply"]
+    if reply is not None:
+        return reply
+    raise s.Problem("Please try your request again.")
 
 
 async def chat(app, uid, auth, text, emit=None):

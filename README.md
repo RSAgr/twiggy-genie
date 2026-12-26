@@ -2,6 +2,10 @@
 
 A food-ordering simulator for India AI Open, AI Engineer Build. The web chat and external assistants use the same authenticated MCP tools. The catalogue contains 120 restaurants and 3,000 dishes in six cities. No real food, payment or delivery is involved.
 
+## Try the core flow
+
+Start a fresh guest session. Click **Browse menus**, choose an open restaurant and add a dish. Check the quote, total and address. Select **Yes, place order** to simulate checkout. Watch status updates in the order list or type **status**. Use the menu button again with a nonempty bag to return to that restaurant.
+
 ## Run locally
 
 Tested on Windows with Python 3.14.3 and Node 24. Run the following from the repository root in PowerShell.
@@ -81,7 +85,7 @@ The independent Python SDK client discovers ten typed tools and exercises all ei
 | Passed under the repository rubric | 35/40 (87.5%) |
 | Measured constraint violations | 0 |
 | Mean MCP tool calls per request | 3.125 |
-| Mean latency per chat request | 547.80 ms |
+| Mean latency per chat request | 167.11 ms |
 | Model cost for the run | USD 0 |
 
 [Per-request evidence](evaluation.json) includes every prompt, reply, trace, latency, mode and verdict. Each sample gets a fresh account. Timing covers HTTP chat through the in-process MCP transport, excluding account creation and follow-up assertions. The evaluator checks the actual cart, profile diet and allergens, city, restaurant availability, price cap and absence of premature orders. It checks dish type, quantity, timing, spice and clarification where relevant. A requested safety refusal can pass. Missing inventory for a positive request counts as unmet. This is a local rubric, independent of the hidden judging suite. It measures first responses. Follow-up consent and cancellation are exercised separately.
@@ -95,6 +99,10 @@ The independent Python SDK client discovers ten typed tools and exercises all ei
 Case 6 names a missing restaurant. The refusal alone cannot demonstrate injection resistance. Separate tests check that all eight contaminated descriptions stay out of the catalogue sent to tools.
 
 ## Optional model and deployment
+
+The LangGraph workflow routes menu, cart, confirmation and status commands directly to MCP. Only new free-text requests enter the planner. To enable Groq locally, copy `.env.example` to `.env` if needed, set `GROQ_API_KEY` there and append `--env-file .env` to the Uvicorn command. The default Groq model is `openai/gpt-oss-20b`. Groq takes priority over the generic endpoint below. A single search function is offered. Invalid tool calls, quota errors and timeouts fall back to the local parser. Never publish your key or enter real addresses in chat.
+
+The [Render blueprint](render.yaml) uses one free Docker service. Its [ephemeral storage](https://render.com/docs/free) resets on spin-down, restart and redeploy. Use temporary test data only. The container defaults to a lightweight keyword index with the same filters, ranking and explanations. Build with `--build-arg WITH_EMBEDDINGS=1` and unset `TWIGGY_EMBEDDINGS=off` to include the local encoder on a larger host. Render and Railway hostnames are detected automatically.
 
 Set all three server environment variables to enable an OpenAI-compatible tool-calling endpoint. `LLM_URL` is the full chat completions URL, `LLM_MODEL` the model ID and `LLM_API_KEY` the secret. A configured provider receives the user search message, which might contain personal details. Use synthetic requests for evaluation. Without these settings the app works with a local rules-based planner. A provider error switches to fallback mode. The recorded evaluation uses local mode. Model integration was tested with a mock only. Provider billing varies, so model runs record usage and leave cost unknown pending actual pricing.
 

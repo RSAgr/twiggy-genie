@@ -30,6 +30,10 @@ Chat tracking ◀────────── authenticated SSE ◀───�
 3. For text queries, score eligible families using BM25 and cosine similarity over mean-pooled, normalized 384-dimensional Indic-E5 vectors. Each channel contributes 90 / (8 + rank). Equal values share a rank. The small family set allows exact matrix multiplication. If the index is absent or disabled, use BM25. Structured requests can run with filters alone.
 4. Add a history boost from the latest 20 orders. Each non-cancelled order contributes at most once per family and cuisine, weighted by 0.8 raised to its recency index. Family and cuisine bonuses are capped at eight and four points respectively. These are manual weights. Return reasons from actual profile, history and listing fields.
 
+## LangGraph execution
+
+Each chat turn starts at `commands`. Menu browsing, edits, explicit consent and tracking can finish there, even with a provider outage. Otherwise `plan` returns Pydantic filters and `search` checks the bag and remaining limits, then calls the MCP search tool. Search can return a clarification, choices or a refusal. A concrete match can reach `edit` for a cart mutation and a new preview. There is no edge from planning to placement. The graph is compiled once. A fresh runtime context binds each request to an authenticated MCP session. SQLite holds conversation state across requests.
+
 ## A concrete decision
 
 A vegetarian in Bengaluru asks for a spicy dish under ₹300, excluding peanuts, within 30 minutes. Filters require spice level 4 or 5 and apply to the requested quantity. The selected D2114 costs ₹272. Its 12-minute prep and six-minute travel estimate yield 18 minutes. A second portion costs ₹544 and is rejected before the edit is saved. The original bag survives.

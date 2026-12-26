@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: docker
+    region: singapore
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: TWIGGY_EMBEDDINGS
+        value: "off"
+      - key: SECONDS_PER_MINUTE
+        value: "3"

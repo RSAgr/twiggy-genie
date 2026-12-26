@@ -14,6 +14,7 @@ def client(tmp_path_factory):
     monkeypatch = pytest.MonkeyPatch()
     monkeypatch.setenv("TWIGGY_DB", str(tmp_path / "test.sqlite"))
     monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     with TestClient(app) as client:
         yield client
     monkeypatch.undo()
@@ -330,6 +331,7 @@ def test_rate_limit(client, monkeypatch):
 
 
 def test_model_plan_is_bounded(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     import asyncio
 
     import httpx
@@ -362,3 +364,118 @@ def test_model_plan_is_bounded(monkeypatch):
         and result.exclude_allergens == ["peanut"]
     )
     assert result.query == "dosa" and meta["mode"] == "model"
+
+
+def test_browse_to_status_without_model(client, monkeypatch):
+    import genie
+
+    async def unexpected(*args):
+        pytest.fail("Menu and checkout must never call a model")
+
+    monkeypatch.setattr(genie, "interpret", unexpected)
+    headers = token(client, city="Bengaluru", diet="veg", allergens=["peanut"])
+
+    def ask(text):
+        result = (
+            client.post("/api/chat", headers=headers, json={"text": text})
+            .raise_for_status()
+            .json()
+        )
+        assert result["steps"] == ["commands"]
+        return result
+
+    rid = ask("Browse menus")["restaurants"][0]["id"]
+    menu = ask("Menu " + rid)
+    assert "get_menu" in menu["trace"]
+    assert all(
+        d["veg_type"] == "veg" and "peanut" not in d["allergens"]
+        for d in menu["options"]
+    )
+    assert ask("yes")["action"] == "clarify"
+    quote = ask("option 1")
+    assert quote["action"] == "preview"
+    assert quote["cart"]["items"][0]["id"] == menu["options"][0]["id"]
+    assert client.get("/api/orders", headers=headers).json() == []
+    order = ask("yes")["order"]
+    assert order["total"] == quote["cart"]["total"]
+    assert ask("status")["order"]["order_id"] == order["order_id"]
+    assert ask("yes")["action"] == "clarify"
+    assert not client.get("/api/cart", headers=headers).json()["items"]
+
+
+@pytest.mark.parametrize("scenario", ["success", "invalid", "rate_limit"])
+def test_groq_planning_via_sdk(client, monkeypatch, scenario):
+    import httpx
+    from groq import AsyncGroq
+
+    import genie
+
+    calls = []
+
+    def dispatch(request):
+        calls.append(request)
+        if scenario == "rate_limit":
+            return httpx.Response(429, json={"error": {"message": "test"}})
+        name = "search_restaurants" if scenario == "success" else "place_order"
+        selection = {
+            "type": "function",
+            "id": "1",
+            "function": {
+                "name": name,
+                "arguments": json.dumps({"query": "dosa", "max_price": 900}),
+            },
+        }
+        return httpx.Response(
+            200,
+            json={
+                "id": "mock",
+                "created": 1,
+                "object": "chat.completion",
+                "model": "mock",
+                "choices": [
+                    {
+                        "index": 0,
+                        "finish_reason": "tool_calls",
+                        "message": {
+                            "role": "assistant",
+                            "content": None,
+                            "tool_calls": [selection],
+                        },
+                    }
+                ],
+                "usage": {"total_tokens": 42},
+            },
+        )
+
+    def sdk(**kwargs):
+        return AsyncGroq(
+            **kwargs,
+            http_client=httpx.AsyncClient(transport=httpx.MockTransport(dispatch)),
+        )
+
+    monkeypatch.setattr(genie, "AsyncGroq", sdk)
+    monkeypatch.setenv("GROQ_API_KEY", "mock")
+    monkeypatch.setenv("LLM_DAILY_LIMIT", "10")
+    monkeypatch.setattr(genie, "_model_calls", 0)
+    headers = token(client, city="Bengaluru")
+    reply = client.post(
+        "/api/chat",
+        headers=headers,
+        json={"text": "show me vegetarian options under 300"},
+    ).json()
+    assert reply["steps"] == ["commands", "plan", "search"]
+    assert (
+        len(calls) == 1
+        and str(calls[0].url) == "https://api.groq.com/openai/v1/chat/completions"
+    )
+    payload = json.loads(calls[0].content)
+    assert [t["function"]["name"] for t in payload["tools"]] == ["search_restaurants"]
+    assert "City centre" not in str(payload)
+    assert reply["mode"] == ("groq" if scenario == "success" else "fallback")
+    assert reply["action"] == "options" and all(
+        d["price"] <= 300 for d in reply["options"]
+    )
+    if scenario == "success":
+        assert reply["usage"]["total_tokens"] == 42
+        assert all("dosa" in d["name"].lower() for d in reply["options"])
+    assert client.get("/api/orders", headers=headers).json() == []

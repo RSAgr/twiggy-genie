@@ -192,6 +192,28 @@ small {
   border-radius: 32px;
   box-shadow: 0 6px 24px #12351f09;
 }
+.menuList {
+  width: min(420px, 100%);
+}
+#menus {
+  background: var(--lime);
+  padding: 10px 13px;
+  white-space: nowrap;
+  font-size: 14px;
+  text-transform: capitalize;
+}
+#menus svg {
+  vertical-align: middle;
+  margin-right: 4px;
+}
+@media (max-width: 570px) {
+  #menus span {
+    display: none;
+  }
+  #menus {
+    padding: 10px 8px;
+  }
+}
 #text {
   background: none;
   flex: 1;

@@ -32,6 +32,9 @@ export type Reply = {
   action: string;
   message: string;
   options?: Dish[];
+  restaurants?: { id: string; name: string; cuisine: string; rating: number }[];
+  steps?: string[];
+  model?: string;
   reasons?: string[];
   timings?: { name: string; ms: number; ok: boolean }[];
   mode?: string;
