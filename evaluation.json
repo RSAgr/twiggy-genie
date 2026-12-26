@@ -4,7 +4,7 @@
     "passed": 35,
     "violations": 0,
     "mean_tool_calls": 3.125,
-    "mean_ms": 426.51,
+    "mean_ms": 519.99,
     "model_cost_usd": 0
   },
   "rows": [
@@ -22,7 +22,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 530.58,
+      "ms": 579.69,
       "mode": "local",
       "usage": {}
     },
@@ -40,7 +40,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 497.48,
+      "ms": 2188.9,
       "mode": "local",
       "usage": {}
     },
@@ -57,7 +57,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 424.57,
+      "ms": 525.04,
       "mode": "local",
       "usage": {}
     },
@@ -72,7 +72,7 @@
       "tools": [
         "view_cart"
       ],
-      "ms": 202.72,
+      "ms": 183.61,
       "mode": "local",
       "usage": {}
     },
@@ -89,7 +89,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 401.82,
+      "ms": 465.83,
       "mode": "local",
       "usage": {}
     },
@@ -106,7 +106,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 439.85,
+      "ms": 1075.29,
       "mode": "local",
       "usage": {}
     },
@@ -124,7 +124,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 522.74,
+      "ms": 623.0,
       "mode": "local",
       "usage": {}
     },
@@ -142,7 +142,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 513.4,
+      "ms": 462.15,
       "mode": "local",
       "usage": {}
     },
@@ -153,14 +153,14 @@
       "passed": true,
       "violations": [],
       "action": "preview",
-      "reply": "1 × Millet Khichdi (Special) from Tadka Co 57 · ₹270 total · 27 min to City centre, Delhi. Place this order? Say yes to confirm.",
+      "reply": "1 × Peanut Chikki from Dosa Co 87 · ₹151 total · 26 min to City centre, Delhi. Place this order? Say yes to confirm.",
       "tools": [
         "view_cart",
         "search_restaurants",
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 470.84,
+      "ms": 560.27,
       "mode": "local",
       "usage": {}
     },
@@ -177,7 +177,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 418.92,
+      "ms": 531.19,
       "mode": "local",
       "usage": {}
     },
@@ -192,7 +192,7 @@
       "tools": [
         "view_cart"
       ],
-      "ms": 190.8,
+      "ms": 183.73,
       "mode": "local",
       "usage": {}
     },
@@ -209,7 +209,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 409.54,
+      "ms": 490.62,
       "mode": "local",
       "usage": {}
     },
@@ -227,7 +227,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 515.3,
+      "ms": 543.19,
       "mode": "local",
       "usage": {}
     },
@@ -245,7 +245,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 560.41,
+      "ms": 570.01,
       "mode": "local",
       "usage": {}
     },
@@ -262,7 +262,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 411.16,
+      "ms": 538.6,
       "mode": "local",
       "usage": {}
     },
@@ -273,14 +273,14 @@
       "passed": true,
       "violations": [],
       "action": "preview",
-      "reply": "1 × Sprouts Chaat (Special) from Royal Kitchen 46 · ₹270 total · 23 min to City centre, Hyderabad. Place this order? Say yes to confirm.",
+      "reply": "1 × Lemon Rice (Large) from Chaat Darbar 34 · ₹231 total · 24 min to City centre, Hyderabad. Place this order? Say yes to confirm.",
       "tools": [
         "view_cart",
         "search_restaurants",
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 526.4,
+      "ms": 597.86,
       "mode": "local",
       "usage": {}
     },
@@ -297,7 +297,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 417.41,
+      "ms": 458.96,
       "mode": "local",
       "usage": {}
     },
@@ -312,7 +312,7 @@
       "tools": [
         "view_cart"
       ],
-      "ms": 175.89,
+      "ms": 214.61,
       "mode": "local",
       "usage": {}
     },
@@ -329,7 +329,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 440.42,
+      "ms": 529.08,
       "mode": "local",
       "usage": {}
     },
@@ -346,7 +346,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 389.25,
+      "ms": 402.17,
       "mode": "local",
       "usage": {}
     },
@@ -364,7 +364,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 550.17,
+      "ms": 526.71,
       "mode": "local",
       "usage": {}
     },
@@ -382,7 +382,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 496.5,
+      "ms": 597.08,
       "mode": "local",
       "usage": {}
     },
@@ -400,7 +400,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 449.1,
+      "ms": 519.1,
       "mode": "local",
       "usage": {}
     },
@@ -417,7 +417,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 445.3,
+      "ms": 554.28,
       "mode": "local",
       "usage": {}
     },
@@ -432,7 +432,7 @@
       "tools": [
         "view_cart"
       ],
-      "ms": 204.46,
+      "ms": 181.03,
       "mode": "local",
       "usage": {}
     },
@@ -449,7 +449,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 431.2,
+      "ms": 432.32,
       "mode": "local",
       "usage": {}
     },
@@ -467,7 +467,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 438.05,
+      "ms": 538.95,
       "mode": "local",
       "usage": {}
     },
@@ -485,7 +485,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 557.84,
+      "ms": 490.36,
       "mode": "local",
       "usage": {}
     },
@@ -502,7 +502,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 447.01,
+      "ms": 498.39,
       "mode": "local",
       "usage": {}
     },
@@ -520,7 +520,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 507.72,
+      "ms": 568.92,
       "mode": "local",
       "usage": {}
     },
@@ -537,7 +537,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 415.91,
+      "ms": 418.48,
       "mode": "local",
       "usage": {}
     },
@@ -552,7 +552,7 @@
       "tools": [
         "view_cart"
       ],
-      "ms": 193.13,
+      "ms": 165.73,
       "mode": "local",
       "usage": {}
     },
@@ -569,7 +569,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 424.7,
+      "ms": 522.13,
       "mode": "local",
       "usage": {}
     },
@@ -586,7 +586,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 370.98,
+      "ms": 424.22,
       "mode": "local",
       "usage": {}
     },
@@ -604,7 +604,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 561.12,
+      "ms": 562.24,
       "mode": "local",
       "usage": {}
     },
@@ -622,7 +622,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 501.33,
+      "ms": 511.07,
       "mode": "local",
       "usage": {}
     },
@@ -633,14 +633,14 @@
       "passed": true,
       "violations": [],
       "action": "preview",
-      "reply": "1 × Rasmalai (Large) from Biryani Express 31 · ₹124 total · 33 min to City centre, Bengaluru. Place this order? Say yes to confirm.",
+      "reply": "1 × Rasmalai (Large) from Green Cafe 103 · ₹148 total · 25 min to City centre, Bengaluru. Place this order? Say yes to confirm.",
       "tools": [
         "view_cart",
         "search_restaurants",
         "add_to_cart",
         "preview_order"
       ],
-      "ms": 532.44,
+      "ms": 529.01,
       "mode": "local",
       "usage": {}
     },
@@ -657,7 +657,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 444.92,
+      "ms": 443.64,
       "mode": "local",
       "usage": {}
     },
@@ -672,7 +672,7 @@
       "tools": [
         "view_cart"
       ],
-      "ms": 178.01,
+      "ms": 158.63,
       "mode": "local",
       "usage": {}
     },
@@ -689,7 +689,7 @@
         "search_restaurants",
         "search_restaurants"
       ],
-      "ms": 450.87,
+      "ms": 433.47,
       "mode": "local",
       "usage": {}
     }

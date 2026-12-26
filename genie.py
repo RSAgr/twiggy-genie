@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import re
+import time
 from typing import get_args
 
 import httpx
@@ -12,6 +13,7 @@ from mcp.client.streamable_http import streamable_http_client
 from pydantic import BaseModel, Field, ValidationError
 
 import commerce as c
+import retrieval
 import store as s
 
 
@@ -35,6 +37,22 @@ def parse(text):
         .replace("biryanis", "biryani")
         .replace("bangalore", "bengaluru")
     )
+    for pattern, name in (
+        (r"\b(?:gol ?gapp[ae]s?|ph?uchka|gupchup|panipuri)\b", "pani puri"),
+        (r"\bbiriyani\b", "biryani"),
+        (r"\bidly\b", "idli"),
+        (r"\bdosai\b", "dosa"),
+        (r"\b(?:moongfali|mungfali|groundnuts?)\b", "peanut"),
+        (r"\banda\b", "egg"),
+        (r"\bdoodh\b", "dairy"),
+        (r"\bjhinga\b", "prawn"),
+    ):
+        t = re.sub(pattern, name, t)
+    t = re.sub(
+        r"\b(peanuts?|dairy|egg|soy|gluten|shellfish|tree nuts?)\s+(?:nahi|nahin|mat)\b",
+        r"without \1",
+        t,
+    )
     t = re.sub(r"(\d+)\s*(?:ke andar|se kam|tak)", r"under \1", t)
     cap = number(
         t,
@@ -52,14 +70,14 @@ def parse(text):
         f.diet = "veg"
     elif "eggetarian" in t:
         f.diet = "eggetarian"
-    if re.search(r"less spicy|mild|not spicy|kam teekha", t):
+    if re.search(r"less spicy|mild|not spicy|kam teekha|teekha nahi", t):
         f.max_spice = 2
     elif re.search(r"spicy|teekha|teekhi|tikha", t):
         f.min_spice = 4
     for a in get_args(s.Allergy):
         term = a.replace("_", "[ _-]")
         if re.search(
-            r"(?:no |without |allergic to |avoid |exclude |free of )[^,.]{0,44}\b"
+            r"(?:no |without |allergic to |avoid |exclude |free of |bina )[^,.]{0,44}\b"
             + term
             + r"s?\b|\b"
             + term
@@ -70,7 +88,7 @@ def parse(text):
     if re.search(r"\b(no nuts|nut[- ]free|without nuts)\b", t):
         f.exclude_allergens += ["peanut", "tree_nut"]
     if (
-        re.search(r"\b(?:allerg\w*|without|avoid|free of|no)\b", t)
+        re.search(r"\b(?:allerg\w*|without|avoid|free of|no|bina)\b", t)
         and not f.exclude_allergens
     ):
         raise s.Problem(
@@ -90,7 +108,7 @@ def parse(text):
             f.cuisine = cuisine
             base = base.replace(cuisine.rstrip("s"), "")
             break
-    if re.search(r"\bsweet\b|meetha", base):
+    if re.search(r"\bsweet\b|meetha|mitha\b|mithai", base):
         f.cuisine = "Desserts"
     if "light" in base:
         f.cuisine = "Healthy"
@@ -107,6 +125,17 @@ def parse(text):
     )
     if unknown:
         f.query = unknown[0]
+    # Only forward topical food words to the local model. Never embed venue text.
+    soft = [
+        w
+        for w in tokens
+        if w in retrieval.DF
+        and w not in food_words
+        and w not in f.exclude_allergens
+        and w not in {"veg", "egg", "chicken", "paneer"}
+    ]
+    if soft:
+        f.preference = " ".join(soft)[:150]
     return f
 
 
@@ -172,7 +201,7 @@ async def respond(uid, text, state, tool, meta):
     def answer(action, message, **extra):
         return {"action": action, "message": message, **extra}
 
-    async def review():
+    async def review(reasons=None):
         state.pop("options", None)
         q = await tool("preview_order")
         state.update(
@@ -183,6 +212,7 @@ async def respond(uid, text, state, tool, meta):
         return answer(
             "preview",
             summary(q) + " Place this order? Say yes to confirm.",
+            reasons=reasons or [],
             cart={k: v for k, v in q.items() if k != "confirmation_id"},
         )
 
@@ -301,6 +331,7 @@ async def respond(uid, text, state, tool, meta):
     f = await interpret(t, meta)
     if (
         not f.query
+        and not f.preference
         and not f.cuisine
         and f.min_spice == 0
         and f.max_spice == 5
@@ -360,13 +391,14 @@ async def respond(uid, text, state, tool, meta):
             raise s.Problem("Your bag uses the whole budget.")
         f.max_price = remaining
     found = await tool("search_restaurants", **f.model_dump(exclude_none=True))
+    meta["retrieval"] = found["retrieval"]
     options = [
         {**d, "restaurant": r["name"]}
         for r in found["restaurants"]
         for d in r["matches"]
         if not swap or d["id"] != old["id"]
     ]
-    options.sort(key=lambda d: c.rank(c.Dish(**d)), reverse=True)
+    options.sort(key=lambda d: d["score"], reverse=True)
     if not options:
         reason = f"I couldn't find {f.query or f.cuisine or 'a dish'} matching your city, preferences and limits."
         if f.quantity > 1:
@@ -390,14 +422,20 @@ async def respond(uid, text, state, tool, meta):
                 )
         return answer("refused", reason + " Would you like to try a different dish?")
     if (
-        re.search(r"\b(show|list|find|search|suggest|recommend|options|browse)\b", t)
-        and not swap
-    ):
-        state["options"] = options[:4]
+        re.search(
+            r"\b(show|list|find|search|suggest|recommend|options|browse|dikhao|batao|bata|btao)\b",
+            t,
+        )
+        or (f.preference and not f.query and not f.cuisine)
+    ) and not swap:
+        distinct = {}
+        for d in options:
+            distinct.setdefault(retrieval.family(d["name"]), d)
+        state["options"] = list(distinct.values())[:4]
         return answer(
             "options",
             "Here are my top matches. Pick a dish to add it.",
-            options=options[:4],
+            options=state["options"],
         )
     d = options[0]
     if swap:
@@ -412,10 +450,10 @@ async def respond(uid, text, state, tool, meta):
         await tool(
             "add_to_cart", dish_id=d["id"], quantity=d["quantity"], max_total=limit
         )
-    return await review()
+    return await review(d["reasons"])
 
 
-async def chat(app, uid, auth, text):
+async def chat(app, uid, auth, text, emit=None):
     with s.db() as con:
         state = json.loads(
             con.execute(
@@ -423,6 +461,7 @@ async def chat(app, uid, auth, text):
             ).fetchone()[0]
         )
     trace = []
+    timings = []
     meta = {"mode": "local"}
     async with (
         httpx.AsyncClient(
@@ -439,7 +478,18 @@ async def chat(app, uid, auth, text):
 
         async def tool(name, **args):
             trace.append(name)
+            start = time.perf_counter()
+            if emit:
+                emit({"event": "tool", "name": name})
             result = await session.call_tool(name, args)
+            timing = {
+                "name": name,
+                "ms": round((time.perf_counter() - start) * 1000, 1),
+                "ok": not result.isError,
+            }
+            timings.append(timing)
+            if emit:
+                emit({"event": "finished", **timing})
             if result.isError:
                 raise s.Problem(result.content[0].text.split(": ", 1)[-1][:240])
             return result.structuredContent
@@ -457,7 +507,7 @@ async def chat(app, uid, auth, text):
         con.execute(
             "UPDATE users SET conversation=? WHERE uid=?", (json.dumps(state), uid)
         )
-    return {**response, "trace": trace, **meta}
+    return {**response, "trace": trace, "timings": timings, **meta}
 
 
 async def events(uid, oid):

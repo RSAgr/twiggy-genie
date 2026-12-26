@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
@@ -71,6 +72,7 @@ def current(uid):
 def search_restaurants(
     ctx: Context,
     query: str = "",
+    preference: str = "",
     cuisine: str = "",
     diet: s.Diet | None = None,
     exclude_allergens: list[s.Allergy] | None = None,
@@ -82,9 +84,10 @@ def search_restaurants(
     quantity: int = 1,
     restaurant_id: str | None = None,
 ) -> c.Results:
-    """Find open restaurants in your city and ranked matching dishes. Price covers requested quantity in INR. Ratings apply to restaurants. Spice ranges from 0 to 5. Your profile is always enforced."""
+    """Find open restaurants. Use query for required dish words, preference for optional English/Hinglish tastes. Price covers quantity in INR. Ratings apply to restaurants. Spice ranges from 0 to 5. Your profile is enforced."""
     f = c.Filters(
         query=query,
+        preference=preference,
         cuisine=cuisine,
         diet=diet,
         exclude_allergens=exclude_allergens or [],
@@ -96,7 +99,8 @@ def search_restaurants(
         quantity=quantity,
         restaurant_id=restaurant_id,
     )
-    return c.search(profile(owner(ctx)), f)
+    uid = owner(ctx)
+    return c.search(profile(uid), f, c.history(uid))
 
 
 def menu(uid, rid):
@@ -249,7 +253,7 @@ def write_profile(uid: User, body: s.Profile):
 
 @app.post("/api/search")
 def find(uid: User, body: c.Filters):
-    return c.search(profile(uid), body)
+    return c.search(profile(uid), body, c.history(uid))
 
 
 @app.get("/api/restaurants/{restaurant_id}/menu")
@@ -321,8 +325,35 @@ def index():
 
 @app.post("/api/chat")
 async def message(req: Request, uid: User, body: genie.Message):
+    if "text/event-stream" in req.headers.get("accept", ""):
+        return StreamingResponse(
+            stream_turn(uid, req.headers["authorization"], body.text),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        )
     async with app.state.locks[uid % 128]:
         return await genie.chat(app, uid, req.headers["authorization"], body.text)
+
+
+async def stream_turn(uid, auth, text):
+    queue = asyncio.Queue()
+
+    async def turn():
+        try:
+            async with app.state.locks[uid % 128]:
+                result = await genie.chat(app, uid, auth, text, queue.put_nowait)
+            queue.put_nowait({"event": "reply", "data": result})
+        finally:
+            queue.put_nowait(None)
+
+    async with asyncio.TaskGroup() as group:
+        task = group.create_task(turn())
+        try:
+            while (event := await queue.get()) is not None:
+                yield "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
+        finally:
+            if not task.done():
+                task.cancel()
 
 
 @app.get("/api/orders/{oid}/events")

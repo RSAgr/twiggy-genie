@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+import retrieval
 from store import CENTRES, ROOT, Allergy, Diet, Problem, Profile, account, db
 
 
@@ -54,6 +55,11 @@ class Dish(BaseModel):
     quantity: int = 1
 
 
+class Match(Dish):
+    score: float = 0
+    reasons: list[str] = Field(default_factory=list)
+
+
 class Restaurant(BaseModel):
     id: str
     name: str
@@ -63,11 +69,12 @@ class Restaurant(BaseModel):
     is_open: bool
     open_hours: str
     price_band: int
-    matches: list[Dish]
+    matches: list[Match]
 
 
 class Results(BaseModel):
     restaurants: list[Restaurant]
+    retrieval: str = "filters"
 
 
 class Cart(BaseModel):
@@ -95,6 +102,7 @@ class Order(Cart):
 
 class Filters(BaseModel):
     query: str = Field(default="", max_length=150)
+    preference: str = Field(default="", max_length=150)
     cuisine: str = ""
     diet: Diet | None = None
     exclude_allergens: list[Allergy] = Field(default_factory=list)
@@ -134,8 +142,10 @@ def rank(d):
     return d.rating * 10 - 0.22 * d.eta_minutes - d.price / 75
 
 
-def search(p: Profile, f: Filters):
+def search(p: Profile, f: Filters, previous=()):
     result = []
+    families, cuisines = retrieval.preferences(previous, restaurants)
+    words = retrieval.terms(f.query)
     for rid, r in restaurants.items():
         if f.restaurant_id and rid != f.restaurant_id:
             continue
@@ -161,23 +171,59 @@ def search(p: Profile, f: Filters):
                 for limit in [p.budget, f.max_price]
             ):
                 continue
-            words = f.query.casefold().split()
             if not (
-                all(w in d["name"].casefold().split() for w in words)
+                all(w in retrieval.terms(d["name"]) for w in words)
                 or f.query.casefold() == r["name"].casefold()
                 or f.query.casefold() in r["cuisine"].casefold()
             ):
                 continue
             matches.append(
-                Dish(**d, eta_minutes=ride + d["prep_minutes"], quantity=f.quantity)
+                Match(**d, eta_minutes=ride + d["prep_minutes"], quantity=f.quantity)
             )
         if matches:
-            matches.sort(key=rank, reverse=True)
-            result.append(
-                Restaurant(**r, matches=matches if f.restaurant_id else matches[:4])
+            result.append(Restaurant(**r, matches=matches))
+    eligible = {retrieval.family(d.name) for r in result for d in r.matches}
+    phrase = " ".join(x for x in [f.query, f.preference] if x)
+    relevance, mode = retrieval.relevance(phrase, eligible)
+    cap = min((x for x in (p.budget, f.max_price) if x), default=None)
+    for restaurant in result:
+        for d in restaurant.matches:
+            name = retrieval.family(d.name)
+            repeat = families[name]
+            familiar = cuisines[restaurant.cuisine]
+            d.score = round(
+                rank(d)
+                + relevance.get(name, 0)
+                + min(8, repeat * 5)
+                + min(4, familiar * 2),
+                4,
             )
-    result.sort(key=lambda r: rank(r.matches[0]) + r.rating, reverse=True)
-    return Results(restaurants=result)
+            if repeat:
+                d.reasons.append("You’ve ordered this dish before")
+            elif familiar:
+                d.reasons.append(f"You’ve ordered {restaurant.cuisine} food before")
+            if f.min_spice >= 4:
+                d.reasons.append(f"Spice {d.spice_level}/5")
+            if cap:
+                left = cap - d.price * d.quantity
+                d.reasons.append(
+                    f"₹{left} below your limit" if left else "Exactly at your limit"
+                )
+            if f.max_eta_minutes:
+                d.reasons.append(f"Within your {f.max_eta_minutes} min window")
+            if d.jain_friendly and "jain" in (p.diet, f.diet):
+                d.reasons.append("Listed as Jain-friendly")
+            excluded = sorted(set(p.allergens + f.exclude_allergens))
+            if excluded:
+                d.reasons.append(
+                    "Not listed: " + ", ".join(a.replace("_", " ") for a in excluded)
+                )
+            d.reasons.append(f"Rated {d.rating:g}/5 · {restaurant.cuisine}")
+        restaurant.matches.sort(key=lambda d: -d.score)
+        if not f.restaurant_id:
+            restaurant.matches = restaurant.matches[:4]
+    result.sort(key=lambda r: r.matches[0].score + r.rating, reverse=True)
+    return Results(restaurants=result, retrieval=mode)
 
 
 def bill(p, cart):

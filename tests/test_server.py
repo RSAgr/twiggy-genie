@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -218,6 +220,63 @@ def test_injection_and_filters(client):
             assert d["price"] <= 400 and d["eta_minutes"] <= 65
     assert all("description" not in r for r in c.restaurants.values())
     assert sum("fresh." != r["description"][-6:] for r in c.load("restaurants")) == 8
+
+
+def test_hinglish_stream(client):
+    import embeddings
+    import retrieval
+
+    assert {retrieval.family(d["name"]) for d in c.dishes.values()} == set(
+        retrieval.ALIASES
+    )
+    auth = token(client, city="Bengaluru", diet="veg", allergens=["peanut"])
+    r = client.post(
+        "/api/chat",
+        headers={**auth, "Accept": "text/event-stream"},
+        json={"text": "Kuch chatpata dikhao 300 ke andar, bina moongfali"},
+    )
+    events = [
+        json.loads(line[6:])
+        for line in r.text.splitlines()
+        if line.startswith("data: ")
+    ]
+    assert events[-1]["event"] == "reply"
+    reply = events[-1]["data"]
+    assert reply["retrieval"] == ("hybrid" if embeddings.enabled() else "bm25")
+    assert reply["action"] == "options"
+    assert [e["name"] for e in events if e["event"] == "tool"] == reply["trace"]
+    assert [e["name"] for e in events if e["event"] == "finished"] == reply["trace"]
+    assert all(
+        d["price"] <= 300 and "peanut" not in d["allergens"] and d["reasons"]
+        for d in reply["options"]
+    )
+    assert not client.get("/api/cart", headers=auth).json()["items"]
+    got = client.post(
+        "/api/chat", headers=auth, json={"text": "golgappe dikhao"}
+    ).json()
+    assert all(
+        d["name"].startswith("Pani Puri") for d in got.get("options", [])
+    ) and got.get("options")
+
+
+def test_reranking_is_private_and_reversible(client):
+    a, b = token(client), token(client)
+
+    def menu(auth):
+        rows = client.post(
+            "/api/search", headers=auth, json={"restaurant_id": "R001"}
+        ).json()
+        return next(d for d in rows["restaurants"][0]["matches"] if d["id"] == "D0001")
+
+    before = menu(a)
+    uid = s.identify(a["Authorization"])
+    c.edit(uid, "D0001")
+    order = c.place(uid, c.preview(uid).confirmation_id)
+    assert menu(a)["score"] > before["score"]
+    assert "before" in menu(a)["reasons"][0]
+    assert menu(b) == before
+    c.lookup(uid, order.order_id, True)
+    assert menu(a) == before
 
 
 def test_race(client):
