@@ -1,6 +1,10 @@
 # Twiggy Genie walkthrough
 
-## A five-minute demonstration
+## Show the core flow first
+
+Open the [live app](https://twiggy-genie-m7q6.onrender.com/) ahead of recording so it can wake up. Start with a fresh guest. Click Browse menus, choose a restaurant and add one dish. Point out the total, address and explicit confirmation. Confirm the simulated order. Show the empty bag and wait for the first automatic status change. The live app uses BM25 and local parsing. Use the local demo for Groq and hybrid retrieval, and show the actual mode reported in the trace.
+
+## Optional five-minute demonstration
 
 1. Open a fresh guest session and show the profile. Choose Bengaluru, vegetarian, peanut exclusion and a ₹300 budget. Ask for something spicy in 30 minutes. Expand the trace. Explain how search, add and preview work.
 2. Say “make it two”. Check the unchanged total. Decline, then ask for a fresh preview. Confirm once. Show the live status events and the empty bag.
@@ -20,7 +24,7 @@ A vague request, missing reference or unavailable dish needs clarification. Brow
 Missing inventory originally led to generic refusals. The revised flow runs a second search when possible and displays alternatives with the quantity, diet, exclusions and budget preserved. The user still chooses whether to substitute. The pass count stayed at 35. Tool calls rose from 2.7 to 3.125 per request. This is a usability improvement with a measurable cost.
 
 **What is the AI doing?**  
-The local planner extracts constraints. For text retrieval, a local Indic-E5 encoder and BM25 rank families before per-listing scores and order-history boosts. Ask “Kuch chatpata dikhao 300 ke andar” and expand the trace. The model never approves checkout. Hosted planning was tested with a mock only.
+The local planner extracts constraints. For text retrieval, a local Indic-E5 encoder and BM25 rank families before per-listing scores and order-history boosts. Ask “Kuch chatpata dikhao 300 ke andar” and expand the trace. The model never approves checkout. Groq was tested locally on a synthetic request. Direct menu browsing and order approval skip the model.
 
 **What failure can I reproduce?**
 
@@ -37,8 +41,8 @@ Next I’d measure a live model on unseen multi-turn requests and improve substi
 
 ## Release checklist
 
-- Test an actual model endpoint and label the measured mode. Keep credentials in host secrets.
+- Keep credentials and browser notifications out of recordings.
 - Check deployed rate limits, trusted proxy settings and durable storage.
-- Publish the existing commit history to a fresh public GitHub repository after reviewing the files.
-- Verify HTTPS, /api/eval/token, /mcp, sign-in, order events and a real external client on the public host.
+- [Public source repository](https://github.com/RSAgr/twiggy-genie)
+- Recheck HTTPS, /api/eval/token, /mcp, sign-in, order events and a real external client before submission.
 - Check the live link in a clean session and keep it available through 31 January. Submit the reviewed links and three-line description by 27 December at 11:59 PM IST. Complete the individual walkthrough.

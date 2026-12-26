@@ -330,6 +330,14 @@ def test_rate_limit(client, monkeypatch):
     assert r.status_code == 429 and 1 <= int(r.headers["retry-after"]) <= 60
 
 
+def test_studio_is_local_only(client):
+    assert client.get("/studio").status_code == 404
+    page = client.get("/studio", headers={"host": "127.0.0.1:8890"})
+    assert page.status_code == 200 and "Start recording" in page.text
+    assert "default-src 'none'" in page.headers["content-security-policy"]
+    assert "GROQ_API_KEY" not in page.text
+
+
 def test_model_plan_is_bounded(monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     import asyncio

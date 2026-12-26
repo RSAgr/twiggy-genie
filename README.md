@@ -2,6 +2,10 @@
 
 A food-ordering simulator for India AI Open, AI Engineer Build. The web chat and external assistants use the same authenticated MCP tools. The catalogue contains 120 restaurants and 3,000 dishes in six cities. No real food, payment or delivery is involved.
 
+[Live demo](https://twiggy-genie-m7q6.onrender.com/) · [API docs](https://twiggy-genie-m7q6.onrender.com/docs) · [Architecture](ARCHITECTURE.md)
+
+The public demo uses LangGraph, the local parser and BM25 on Render Free. It may take a minute to wake up. The hosted MCP endpoint is `https://twiggy-genie-m7q6.onrender.com/mcp`. Use the guest token instructions below with the live base URL. Use fictional data only.
+
 ## Try the core flow
 
 Start a fresh guest session. Click **Browse menus**, choose an open restaurant and add a dish. Check the quote, total and address. Select **Yes, place order** to simulate checkout. Watch status updates in the order list or type **status**. Use the menu button again with a nonempty bag to return to that restaurant.
@@ -24,6 +28,10 @@ Pop-Location
 Open [Genie](http://127.0.0.1:8878/) or [the REST API explorer](http://127.0.0.1:8878/docs). The first visit creates a vegetarian Bengaluru guest. Click the city or Edit to set preferences. Sign up for a reusable account before building a cart. Guest items stay with the guest. The app uses the city centre for distance unless both coordinates are provided. The address label is for display.
 
 Try “Something spicy under ₹300 in 30 minutes, no peanuts”. Review the price, listed allergens and ETA. Then try “make it two”. The second portion may exceed the cap. Use Review bag to get a fresh preview and say “yes” to place the simulated order. “No” leaves the bag editable. Try “swap it for something less spicy”, “clear bag”, “track” or “my usual” after a single-dish order. The fourth suggestion changes with Indian local time and the available cuisines.
+
+## Record a walkthrough
+
+Open [Demo studio](http://127.0.0.1:8878/studio) on the local server in desktop Chrome or Edge. Choose Local app for the optional Groq and Indic-E5 setup or Open live demo to demonstrate the deployment. Enable the microphone for narration, press Start recording and select only the demo tab. Click Stop or stop sharing, review the take and download it before closing the studio. This page is excluded from the Docker image. Capture is user-initiated and the browser keeps the recording in memory. Run `node --test tests/studio.test.mjs` to test the recording controls with simulated media.
 
 ## Try recommendations
 
@@ -104,8 +112,8 @@ The LangGraph workflow routes menu, cart, confirmation and status commands direc
 
 The [Render blueprint](render.yaml) uses one free Docker service. Its [ephemeral storage](https://render.com/docs/free) resets on spin-down, restart and redeploy. Use temporary test data only. The container defaults to a lightweight keyword index with the same filters, ranking and explanations. Build with `--build-arg WITH_EMBEDDINGS=1` and unset `TWIGGY_EMBEDDINGS=off` to include the local encoder on a larger host. Render and Railway hostnames are detected automatically.
 
-Set all three server environment variables to enable an OpenAI-compatible tool-calling endpoint. `LLM_URL` is the full chat completions URL, `LLM_MODEL` the model ID and `LLM_API_KEY` the secret. A configured provider receives the user search message, which might contain personal details. Use synthetic requests for evaluation. Without these settings the app works with a local rules-based planner. A provider error switches to fallback mode. The recorded evaluation uses local mode. Model integration was tested with a mock only. Provider billing varies, so model runs record usage and leave cost unknown pending actual pricing.
+Set all three server environment variables to enable an OpenAI-compatible tool-calling endpoint. `LLM_URL` is the full chat completions URL, `LLM_MODEL` the model ID and `LLM_API_KEY` the secret. A configured provider receives the user search message, which might contain personal details. Use synthetic requests for evaluation. Without these settings the app works with a local rules-based planner. A provider error switches to fallback mode. The recorded evaluation uses local mode. Groq was checked with a live synthetic request and simulated failure responses. Provider billing varies, so model runs record usage and leave cost unknown pending actual pricing.
 
-For a single-instance deployment, use the included Dockerfile, one worker, a persistent volume at `/state` writable by UID 10001, `PUBLIC_HOST` set to the exact public hostname without a scheme, and HTTPS at the proxy. Forward the Authorization header, allow streaming and disable buffering for events. Configure the platform health check at `/health`. Run smoke.py again with the HTTPS base URL. Keep the app up through 31 January for judging. The container recipe and remote deployment have not been tested here.
+For a single-instance deployment, use the included Dockerfile, one worker, a persistent volume at `/state` writable by UID 10001, `PUBLIC_HOST` set to the exact public hostname without a scheme, and HTTPS at the proxy. Forward the Authorization header, allow streaming and disable buffering for events. Configure the platform health check at `/health`. Run smoke.py again with the HTTPS base URL. Keep the app up through 31 January for judging. The Render deployment passed the real-socket smoke test, including checkout, tracking and cancellation. The public demo has temporary storage.
 
 The server limits requests per client IP per minute to 10 signups, 15 logins, 120 guest tokens and 120 chat turns. Hosted planning falls back to local parsing after 75 attempts per UTC day by default. Counters reset on restart. Configure trusted proxy forwarding, provider-side spending limits and expired guest cleanup before public use. The app stores browser tokens in local storage. See [walkthrough notes](WALKTHROUGH.md) for the demo and remaining limitations.
