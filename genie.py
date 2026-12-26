@@ -139,6 +139,23 @@ def parse(text):
     return f
 
 
+_model_day = -1
+_model_calls = 0
+
+
+def reserve_model_call():
+    """Single event loop. Count attempts, including errors, before yielding to HTTP."""
+    global _model_day, _model_calls
+    day = int(time.time() // 86400)
+    if day != _model_day:
+        _model_day, _model_calls = day, 0
+    limit = os.getenv("LLM_DAILY_LIMIT", "75")
+    if not limit.isdecimal() or _model_calls >= int(limit):
+        return False
+    _model_calls += 1
+    return True
+
+
 async def interpret(text, meta):
     """Optional tool-calling model for richer phrasing. No IDs, tools with side effects, or profile data sent."""
     local = parse(text)
@@ -146,6 +163,9 @@ async def interpret(text, meta):
     url = os.getenv("LLM_URL")
     model = os.getenv("LLM_MODEL")
     if not (key and model and url):
+        return local
+    if not reserve_model_call():
+        meta["mode"] = "local-limit"
         return local
     payload = {
         "model": model,
@@ -327,7 +347,7 @@ async def respond(uid, text, state, tool, meta):
             quantity=d["quantity"],
             max_total=state.get("limit"),
         )
-        return await review()
+        return await review(d.get("reasons"))
     f = await interpret(t, meta)
     if (
         not f.query

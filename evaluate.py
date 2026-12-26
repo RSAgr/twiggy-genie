@@ -94,6 +94,7 @@ def check(client, case):
         "action": action,
         "reply": r["message"],
         "tools": r["trace"],
+        "retrieval": r.get("retrieval"),
         "ms": latency,
         "mode": r["mode"],
         "usage": r.get("usage", {}),

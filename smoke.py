@@ -1,6 +1,8 @@
 """An independent MCP client over a real socket. Creates and cancels a simulated order."""
 
 import asyncio
+import json
+import re
 import sys
 
 import httpx
@@ -10,6 +12,13 @@ from mcp.client.streamable_http import streamable_http_client
 
 async def main(base):
     async with httpx.AsyncClient(timeout=15) as http:
+        home = (await http.get(base + "/")).raise_for_status()
+        assets = re.findall(r'(?:src|href)="(/assets/[^"]+)"', home.text)
+        assert len(assets) >= 2, "Missing React bundle"
+        for path in assets:
+            asset = (await http.get(base + path)).raise_for_status()
+            assert "text/html" not in asset.headers["content-type"] and asset.content
+        print("React index and assets OK")
         response = await http.post(
             base + "/api/eval/token",
             json={
@@ -21,6 +30,30 @@ async def main(base):
         )
         http.headers["Authorization"] = (
             "Bearer " + response.raise_for_status().json()["token"]
+        )
+        stream = (
+            await http.post(
+                base + "/api/chat",
+                json={"text": "Kuch chatpata dikhao 300 ke andar"},
+                headers={"Accept": "text/event-stream"},
+            )
+        ).raise_for_status()
+        frames = [
+            json.loads(line[6:])
+            for line in stream.text.splitlines()
+            if line.startswith("data: ")
+        ]
+        final = frames[-1]["data"]
+        assert final["action"] == "options" and final["options"]
+        assert all(
+            "peanut" not in dish["allergens"] and dish["price"] <= 300
+            for dish in final["options"]
+        )
+        assert [e["name"] for e in frames if e["event"] == "finished"] == final["trace"]
+        print(
+            "Hinglish chat stream OK",
+            final["retrieval"],
+            [d["name"] for d in final["options"]],
         )
         async with (
             streamable_http_client(base + "/mcp", http_client=http) as (r, w, _),

@@ -244,6 +244,17 @@ def test_hinglish_stream(client):
     reply = events[-1]["data"]
     assert reply["retrieval"] == ("hybrid" if embeddings.enabled() else "bm25")
     assert reply["action"] == "options"
+    assert reply["options"]
+    for d in reply["options"]:
+        assert "chatpata" in retrieval.ALIASES[retrieval.family(d["name"])]
+        assert "Matches chatpata" in d["reasons"]
+    direct = client.post("/api/search", headers=auth, json={"query": "golgappe"}).json()
+    assert direct["restaurants"]
+    assert all(
+        d["name"].startswith("Pani Puri")
+        for r in direct["restaurants"]
+        for d in r["matches"]
+    )
     assert [e["name"] for e in events if e["event"] == "tool"] == reply["trace"]
     assert [e["name"] for e in events if e["event"] == "finished"] == reply["trace"]
     assert all(
@@ -295,6 +306,27 @@ def test_race(client):
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert sorted(pool.map(place, range(2))) == ["PLACED", "rejected"]
     assert len(c.history(uid)) == 1
+
+
+def test_local_fallback_at_budget(monkeypatch):
+    import asyncio
+
+    import genie
+
+    monkeypatch.setenv("LLM_DAILY_LIMIT", "0")
+    for key in ("LLM_API_KEY", "LLM_URL", "LLM_MODEL"):
+        monkeypatch.setenv(key, "test")
+    meta = {}
+    plan = asyncio.run(genie.interpret("dosa under 300", meta))
+    assert plan.query == "dosa" and meta["mode"] == "local-limit"
+
+
+def test_rate_limit(client, monkeypatch):
+    from server import RequestLimits
+
+    monkeypatch.setitem(RequestLimits.limits, "/api/login", 0)
+    r = client.post("/api/login", json={})
+    assert r.status_code == 429 and 1 <= int(r.headers["retry-after"]) <= 60
 
 
 def test_model_plan_is_bounded(monkeypatch):

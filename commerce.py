@@ -146,6 +146,14 @@ def search(p: Profile, f: Filters, previous=()):
     result = []
     families, cuisines = retrieval.preferences(previous, restaurants)
     words = retrieval.terms(f.query)
+    # A caller may supply a reviewed synonym instead of the English dish name.
+    aliases = {
+        n
+        for n in retrieval.FAMILIES
+        if words and set(words) <= set(retrieval.terms(retrieval.ALIASES[n]))
+    }
+    if any(set(words) <= set(retrieval.terms(n)) for n in retrieval.FAMILIES):
+        aliases.clear()
     for rid, r in restaurants.items():
         if f.restaurant_id and rid != f.restaurant_id:
             continue
@@ -173,6 +181,7 @@ def search(p: Profile, f: Filters, previous=()):
                 continue
             if not (
                 all(w in retrieval.terms(d["name"]) for w in words)
+                or retrieval.family(d["name"]) in aliases
                 or f.query.casefold() == r["name"].casefold()
                 or f.query.casefold() in r["cuisine"].casefold()
             ):
@@ -183,6 +192,16 @@ def search(p: Profile, f: Filters, previous=()):
         if matches:
             result.append(Restaurant(**r, matches=matches))
     eligible = {retrieval.family(d.name) for r in result for d in r.matches}
+    # A rating must never crowd out all matching taste tags. If we have
+    # matches, rank within them instead of padding the list with unrelated food.
+    tagged = set(retrieval.bm25(f.preference)) & eligible
+    if tagged:
+        eligible = tagged
+        for restaurant in result:
+            restaurant.matches = [
+                d for d in restaurant.matches if retrieval.family(d.name) in tagged
+            ]
+        result = [r for r in result if r.matches]
     phrase = " ".join(x for x in [f.query, f.preference] if x)
     relevance, mode = retrieval.relevance(phrase, eligible)
     cap = min((x for x in (p.budget, f.max_price) if x), default=None)
@@ -198,6 +217,12 @@ def search(p: Profile, f: Filters, previous=()):
                 + min(4, familiar * 2),
                 4,
             )
+            if tagged:
+                tags = sorted(
+                    set(retrieval.terms(f.preference))
+                    & set(retrieval.terms(name + " " + retrieval.ALIASES[name]))
+                )
+                d.reasons.append("Matches " + " · ".join(tags))
             if repeat:
                 d.reasons.append("You’ve ordered this dish before")
             elif familiar:
