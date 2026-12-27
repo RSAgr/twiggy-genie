@@ -1,0 +1,47 @@
+name: Twiggy deployment health
+on:
+  schedule:
+    # UTC. First check is Dec 27 at 22:00 IST. Last is Jan 31 at 23:30 IST.
+    - cron: '30 16 27 12 *'
+    - cron: '0,30 17-23 27 12 *'
+    - cron: '0,30 * 28-31 12 *'
+    - cron: '0,30 * 1-30 1 *'
+    - cron: '0,30 0-17 31 1 *'
+    - cron: '0 18 31 1 *'
+
+permissions: {}
+
+jobs:
+  health:
+    if: github.repository == 'RSAgr/twiggy-genie'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check the public API through the submitted URL
+        shell: python
+        run: |
+          import datetime as dt
+          import http.client
+          import json
+
+          # Cron has no year field. Never send requests outside the judging window.
+          now = dt.datetime.now(dt.timezone.utc)
+          start = dt.datetime(2026, 12, 27, 16, 30, tzinfo=dt.timezone.utc)
+          end = dt.datetime(2027, 1, 31, 18, 30, tzinfo=dt.timezone.utc)
+          if not start <= now < end:
+              print("Outside the judging window. No request sent.")
+              raise SystemExit(0)
+
+          conn = http.client.HTTPSConnection("twiggy-genie-demo.onrender.com", timeout=100)
+          try:
+              conn.request("GET", "/health", headers={"Accept": "application/json", "Cache-Control": "no-cache"})
+              response = conn.getresponse()
+              print(f"{now.isoformat()} GET /health returned HTTP {response.status}")
+              if response.status != 200:
+                  raise SystemExit("Unexpected status")
+              if response.headers.get_content_type() != "application/json":
+                  raise SystemExit("API is still starting or returned a non-JSON response")
+              if json.loads(response.read(4096)).get("ok") is not True:
+                  raise SystemExit("API reported unhealthy")
+          finally:
+              conn.close()
