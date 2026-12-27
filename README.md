@@ -8,7 +8,9 @@ The React app loads from a Render static site. Its free API can take about a min
 
 LangGraph routes new search requests to Groq with a local parser as backup. BM25 and Indic-E5-Small rank eligible dishes on the server. Expand the trace to check which planner and retrieval mode handled a turn. For an external assistant, use the guest token instructions below with API base `https://twiggy-genie-m7q6.onrender.com` and endpoint `https://twiggy-genie-m7q6.onrender.com/mcp`.
 
-The separate static build uses `frontend` as its root, `npm ci --ignore-scripts && npm run build`, output `dist`, and `VITE_API_ORIGIN=https://twiggy-genie-m7q6.onrender.com`. Only the published frontend origin is allowed by the production API. Local and Docker builds default to the same origin. Verify both services with `python smoke.py https://twiggy-genie-m7q6.onrender.com https://twiggy-genie-demo.onrender.com`.
+The submitted URL also serves the grading endpoints directly. Render rewrites `/api/*`, `/mcp`, `/health`, `/docs` and `/openapi.json` to the same paths on the API host. Use `POST https://twiggy-genie-demo.onrender.com/api/eval/token` and send the returned bearer token to `https://twiggy-genie-demo.onrender.com/mcp`. Run `python smoke.py https://twiggy-genie-demo.onrender.com` to test the full flow on one host.
+
+The separate static build uses `frontend` as its root, `npm ci --ignore-scripts && npm run build`, output `dist`, and `VITE_API_ORIGIN=https://twiggy-genie-m7q6.onrender.com`. Only the published frontend origin is allowed by the production API. Local and Docker builds default to the same origin. Verify the direct browser connection with `python smoke.py https://twiggy-genie-m7q6.onrender.com https://twiggy-genie-demo.onrender.com`.
 
 ## Try the core flow
 
