@@ -208,6 +208,13 @@ small {
     text-align: right;
   }
 }
+.startup {
+  margin: 12px auto;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: #edf7df;
+  font-size: 14px;
+}
 #ideas {
   display: grid;
   grid-template-columns: 1fr 1fr;

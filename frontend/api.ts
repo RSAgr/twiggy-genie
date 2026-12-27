@@ -81,6 +81,27 @@ export function save(token: string, user = false) {
   else localStorage.removeItem("twiggyUser");
 }
 
+const origin = import.meta.env.VITE_API_ORIGIN || "";
+
+// Only probe readiness. Never replay a chat turn, checkout or other write.
+export async function waitForServer() {
+  if (!origin) return;
+  const deadline = Date.now() + 90000;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(origin + "/health", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000),
+      });
+      if (res.ok && (await res.json()).ok === true) return;
+    } catch {
+      // A cold gateway can return HTML, time out or omit CORS headers.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+  }
+  throw new Error("The menu server is taking longer than usual.");
+}
+
 async function request(
   path: string,
   body?: unknown,
@@ -93,14 +114,14 @@ async function request(
     "Content-Type": "application/json",
     Accept: stream ? "text/event-stream" : "application/json",
   };
-  const res = await fetch("/api/" + path, {
+  const res = await fetch(origin + "/api/" + path, {
     headers,
     signal,
     method,
     body: JSON.stringify(body),
   });
   if (!res.ok) {
-    const error = (await res.json()).detail;
+    const error = (await res.json().catch(() => ({}))).detail;
     throw Object.assign(
       new Error(
         typeof error === "string"

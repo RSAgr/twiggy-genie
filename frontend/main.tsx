@@ -16,6 +16,7 @@ import {
   api,
   chat,
   save,
+  waitForServer,
   events,
   diets,
   cities,
@@ -353,6 +354,7 @@ function Response({
 }
 
 function App() {
+  const [startupError, setStartupError] = useState("");
   const [profile, setProfile] = useState<Profile>();
   const [cart, setCart] = useState<Cart>();
   const [orders, setOrders] = useState<Order[]>([]);
@@ -378,6 +380,7 @@ function App() {
   }
   useEffect(() => {
     async function start() {
+      await waitForServer();
       let p: Profile | undefined;
       if (localStorage.getItem("twiggyToken")) {
         try {
@@ -397,10 +400,10 @@ function App() {
         );
         p = await api<Profile>("profile");
       }
-      setProfile(p);
       await refresh();
+      setProfile(p);
     }
-    start().catch((err) => push(message(errorText(err))));
+    start().catch((err) => setStartupError(errorText(err)));
   }, []);
   useEffect(() => {
     if (!profile) return;
@@ -576,6 +579,27 @@ function App() {
                   Tell me your budget, taste or timing. You’ll review every
                   order.
                 </p>
+                {!profile && (
+                  <div className="startup" role="status">
+                    {startupError ? (
+                      <>
+                        {startupError}{" "}
+                        <button
+                          className="link"
+                          onClick={() => location.reload()}
+                        >
+                          Reconnect
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <b>Connecting to the menu…</b> The first visit can take
+                        about a minute. You can type your request while you
+                        wait.
+                      </>
+                    )}
+                  </div>
+                )}
                 {places.length > 0 && (
                   <section className="nearby" aria-label="Open restaurants">
                     <div className="row">

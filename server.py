@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated, ClassVar, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from mcp.server.fastmcp import Context, FastMCP
@@ -238,6 +239,13 @@ async def lifespan(app):
 app = FastAPI(title="Twiggy Commerce", lifespan=lifespan)
 app.add_middleware(Bearer)
 app.add_middleware(RequestLimits)
+if public == "twiggy-genie-m7q6.onrender.com":
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["https://twiggy-genie-demo.onrender.com"],
+        allow_methods=["GET", "POST", "PUT"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
 
 
 @app.exception_handler(s.Problem)

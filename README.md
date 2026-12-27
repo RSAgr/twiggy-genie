@@ -2,9 +2,13 @@
 
 A food-ordering simulator for India AI Open, AI Engineer Build. The web chat and external assistants use the same authenticated MCP tools. The catalogue contains 120 restaurants and 3,000 dishes in six cities. No real food, payment or delivery is involved.
 
-[Live demo](https://twiggy-genie-m7q6.onrender.com/) · [API docs](https://twiggy-genie-m7q6.onrender.com/docs) · [Architecture](ARCHITECTURE.md)
+[Live demo](https://twiggy-genie-demo.onrender.com/) · [API docs](https://twiggy-genie-m7q6.onrender.com/docs) · [Architecture](ARCHITECTURE.md)
 
-The public demo runs on Render Free and may take a minute to wake up. LangGraph routes new search requests to Groq with a local parser as backup. Use fictional data only. BM25 and Indic-E5-Small rank eligible dishes on the server. Expand the trace to check which planner and retrieval mode handled a turn. For an external assistant, use the guest token instructions below with the live base URL and `https://twiggy-genie-m7q6.onrender.com/mcp`.
+The React app loads from a Render static site. Its free API can take about a minute to wake up. The app retries the health check automatically while you type. Use fictional data only.
+
+LangGraph routes new search requests to Groq with a local parser as backup. BM25 and Indic-E5-Small rank eligible dishes on the server. Expand the trace to check which planner and retrieval mode handled a turn. For an external assistant, use the guest token instructions below with API base `https://twiggy-genie-m7q6.onrender.com` and endpoint `https://twiggy-genie-m7q6.onrender.com/mcp`.
+
+The separate static build uses `frontend` as its root, `npm ci --ignore-scripts && npm run build`, output `dist`, and `VITE_API_ORIGIN=https://twiggy-genie-m7q6.onrender.com`. Only the published frontend origin is allowed by the production API. Local and Docker builds default to the same origin. Verify both services with `python smoke.py https://twiggy-genie-m7q6.onrender.com https://twiggy-genie-demo.onrender.com`.
 
 ## Try the core flow
 

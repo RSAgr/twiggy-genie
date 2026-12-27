@@ -10,15 +10,38 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
 
-async def main(base):
+async def main(base, frontend=None):
     async with httpx.AsyncClient(timeout=15) as http:
+        if frontend:
+            headers = {"Origin": frontend}
+            health = await http.get(base + "/health", headers=headers, timeout=100)
+            assert health.raise_for_status().json()["ok"]
+            assert health.headers["access-control-allow-origin"] == frontend
+            preflight = {
+                **headers,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "authorization,content-type",
+            }
+            url = base + "/api/chat"
+            check = await http.options(url, headers=preflight)
+            assert (
+                check.raise_for_status().headers["access-control-allow-origin"]
+                == frontend
+            )
+            preflight["Origin"] = "https://untrusted.invalid"
+            blocked = await http.options(url, headers=preflight)
+            assert "access-control-allow-origin" not in blocked.headers
+            print("Static site origin allowed and other origins blocked")
         # Free hosts may be starting the process on this first, read-only request.
-        home = (await http.get(base + "/", timeout=100)).raise_for_status()
+        site = frontend or base
+        home = (await http.get(site + "/", timeout=100)).raise_for_status()
         assets = re.findall(r'(?:src|href)="(/assets/[^"]+)"', home.text)
         assert len(assets) >= 2, "Missing React bundle"
         for path in assets:
-            asset = (await http.get(base + path)).raise_for_status()
+            asset = (await http.get(site + path)).raise_for_status()
             assert "text/html" not in asset.headers["content-type"] and asset.content
+            if frontend and path.endswith(".js"):
+                assert base in asset.text, "Missing API origin in static build"
         print("React index and assets OK")
         response = await http.post(
             base + "/api/eval/token",
@@ -124,5 +147,8 @@ async def main(base):
 
 if __name__ == "__main__":
     asyncio.run(
-        main(sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "http://127.0.0.1:8878")
+        main(
+            sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "http://127.0.0.1:8878",
+            sys.argv[2].rstrip("/") if len(sys.argv) > 2 else None,
+        )
     )
