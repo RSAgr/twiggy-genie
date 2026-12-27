@@ -23,6 +23,7 @@ import {
   type Cart,
   type Order,
   type Profile,
+  type Restaurant,
   type Reply,
 } from "./api";
 import bowl from "./bowl.svg";
@@ -250,7 +251,7 @@ function Response({
         <div className="menuList">
           {item.restaurants.map((r) => (
             <button
-              className="choice"
+              className={r.current ? "choice current" : "choice"}
               key={r.id}
               disabled={disabled}
               onClick={() => ask("Menu " + r.id)}
@@ -261,7 +262,9 @@ function Response({
               </span>
               <span className="row">
                 {r.cuisine}
-                <span className="add">View menu →</span>
+                <span className="add">
+                  {r.current ? "Your bag · Menu →" : "View menu →"}
+                </span>
               </span>
             </button>
           ))}
@@ -290,9 +293,21 @@ function Response({
               <span>
                 Listed allergens · {d.allergens.map(label).join(", ") || "None"}
               </span>
-              <span className="add">+ Add to bag</span>
+              <span className="add">
+                {item.switching ? "Review switch →" : "+ Add to bag"}
+              </span>
             </button>
           ))}
+        </div>
+      )}
+      {item.action === "switch" && (
+        <div className="switchActions">
+          <button disabled={disabled} onClick={() => ask("Keep my bag")}>
+            Keep my bag
+          </button>
+          <button disabled={disabled} onClick={() => ask("Switch restaurant")}>
+            Replace bag &amp; switch
+          </button>
         </div>
       )}
       {["preview", "reconfirm"].includes(item.action) && (
@@ -341,6 +356,7 @@ function App() {
   const [profile, setProfile] = useState<Profile>();
   const [cart, setCart] = useState<Cart>();
   const [orders, setOrders] = useState<Order[]>([]);
+  const [places, setPlaces] = useState<Restaurant[]>([]);
   const [items, setItems] = useState<Reply[]>([]);
   const [activity, setActivity] = useState("");
   const [dialog, show] = useState<"profile" | "account" | null>(null);
@@ -406,13 +422,22 @@ function App() {
             : h >= 19 && h < 23
               ? ["Dinner picks", "North Indian"]
               : ["Late-night picks", "Healthy"];
-    api<{ restaurants: { cuisine: string }[] }>("search", {})
+    setPlaces([]);
+    api<{ restaurants: Restaurant[] }>("search", {})
       .then(({ restaurants }) => {
+        if (ignore) return;
+        setPlaces(
+          restaurants.map(({ id, name, rating, cuisine }) => ({
+            id,
+            name,
+            rating,
+            cuisine,
+          })),
+        );
         const cuisine =
           restaurants.find((r) => r.cuisine === wish)?.cuisine ||
           restaurants[0]?.cuisine;
-        if (!ignore && cuisine)
-          setTimely([title, "Show me " + cuisine + " options"]);
+        if (cuisine) setTimely([title, "Show me " + cuisine + " options"]);
       })
       .catch(() => {});
     return () => {
@@ -454,7 +479,8 @@ function App() {
     const list = feed.current;
     if (!list) return;
     const last = list.lastElementChild;
-    if (!activity && last && last.clientHeight > list.clientHeight * 0.7)
+    if (!items.length) list.scrollTop = 0;
+    else if (!activity && last && last.clientHeight > list.clientHeight * 0.7)
       list.scrollTop +=
         last.getBoundingClientRect().top -
         list.getBoundingClientRect().top -
@@ -550,6 +576,29 @@ function App() {
                   Tell me your budget, taste or timing. You’ll review every
                   order.
                 </p>
+                {places.length > 0 && (
+                  <section className="nearby" aria-label="Open restaurants">
+                    <div className="row">
+                      <h2>Open in {profile?.city}</h2>
+                      <button
+                        className="link"
+                        onClick={() => ask("Browse menus")}
+                      >
+                        See all {places.length} →
+                      </button>
+                    </div>
+                    <div className="places">
+                      {places.slice(0, 3).map((r) => (
+                        <button key={r.id} onClick={() => ask("Menu " + r.id)}>
+                          <b>{r.name}</b>
+                          <span>
+                            {r.cuisine} · ★ {r.rating}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
                 <div id="ideas">
                   {ideas.map(([Icon, title, subtitle, text]) => (
                     <button
@@ -641,7 +690,23 @@ function App() {
               </div>
             ) : (
               <>
-                <p>{cart.restaurant}</p>
+                <div className="row">
+                  <b>{cart.restaurant}</b>
+                  <button
+                    className="link"
+                    disabled={busy}
+                    onClick={() => ask("Menu")}
+                  >
+                    View menu
+                  </button>
+                </div>
+                <button
+                  className="link"
+                  disabled={busy}
+                  onClick={() => ask("Browse menus")}
+                >
+                  Browse other restaurants →
+                </button>
                 {cart.items.map((d) => (
                   <div className="item" key={d.id}>
                     <b>{d.name}</b>

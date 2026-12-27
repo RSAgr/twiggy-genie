@@ -8,7 +8,9 @@ The public demo runs on Render Free and may take a minute to wake up. LangGraph 
 
 ## Try the core flow
 
-Start a fresh guest session. Click **Browse menus**, choose an open restaurant and add a dish. Check the quote, total and address. Select **Yes, place order** to simulate checkout. Watch status updates in the order list or type **status**. Use the menu button again with a nonempty bag to return to that restaurant.
+Start a fresh guest session. Pick an open restaurant on the homepage or click **Browse menus** to see all eligible restaurants. Add a dish and check the quote, total and address. Select **Yes, place order** to simulate checkout. Watch status updates in the order list or type **status**.
+
+Each bag holds one restaurant's dishes. **View menu** in the bag returns to that restaurant. **Browse menus** still lists other restaurants. Choosing a dish elsewhere lets you **Keep my bag** or **Replace bag & switch**. A switch opens a fresh preview and requires separate approval for checkout.
 
 ## Run locally
 
@@ -69,7 +71,7 @@ In MCP Inspector choose Streamable HTTP, URL `http://127.0.0.1:8878/mcp`, and an
 | get_menu | `{"restaurant_id":"R001"}` |
 | add_to_cart | `{"dish_id":"D0001","quantity":1}` |
 | view_cart | `{}` |
-| update_cart | `{"dish_id":"D0001","quantity":0}` removes an item |
+| update_cart | `{"dish_id":"D0001","quantity":0}` removes an item. To switch restaurants after consent, pass the new dish and quantity plus `replace_cart` containing the entire current mapping of dish IDs to quantities. |
 | clear_cart | `{}` |
 | preview_order | `{}` returns a five-minute confirmation ID |
 | place_order | `{"confirmation_id":"<from preview>"}` after consent |

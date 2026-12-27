@@ -299,7 +299,28 @@ async def review(ctx, reasons=None):
 async def commands(turn: Turn, runtime: Runtime[Context]):
     ctx = runtime.context
     uid, t, state, tool = ctx.uid, ctx.text, ctx.state, ctx.tool
-    if t in ("yes", "yes please", "confirm", "place order", "haan", "ha", "place it"):
+    pending = state.pop("switch", None)
+    yes = t in ("yes", "yes please", "confirm", "haan", "ha")
+    if t in ("switch restaurant", "confirm switch", "yes switch") or (pending and yes):
+        if not pending or pending["expires"] <= time.time():
+            return answer(
+                "clarify", "Choose a dish again before switching restaurants."
+            )
+        dish = pending["dish"]
+        await tool(
+            "update_cart",
+            dish_id=dish["id"],
+            quantity=dish["quantity"],
+            replace_cart=pending["items"],
+            max_total=state.get("limit"),
+        )
+        # Switching is only a cart edit. Checkout needs fresh, separate consent.
+        return await review(ctx, dish.get("reasons"))
+    if pending and t in ("keep my bag", "no", "nope", "nah", "nahi", "stop", "cancel"):
+        return answer(
+            "declined", "Your original bag is unchanged. You can keep browsing."
+        )
+    if yes or t in ("place order", "place it"):
         if not state.get("quote"):
             return answer(
                 "clarify",
@@ -404,6 +425,19 @@ async def commands(turn: Turn, runtime: Runtime[Context]):
         if not 1 <= int(pick[1]) <= len(options):
             return answer("clarify", "Which dish would you like me to search for?")
         d = options[int(pick[1]) - 1]
+        if items and items[0]["restaurant_id"] != d["restaurant_id"]:
+            state.pop("options", None)
+            state["switch"] = {
+                "items": {i["id"]: i["quantity"] for i in items},
+                "dish": d,
+                "expires": time.time() + 300,
+            }
+            return answer(
+                "switch",
+                f"Replace your entire ₹{bag['total']} bag from {bag['restaurant']} "
+                f"with {d['quantity']} × {d['name']} from {d['restaurant']} "
+                f"for ₹{d['quantity'] * d['price']}? Say “switch restaurant” to replace it or “no” to keep your bag.",
+            )
         await tool(
             "add_to_cart",
             dish_id=d["id"],
@@ -412,45 +446,64 @@ async def commands(turn: Turn, runtime: Runtime[Context]):
         )
         return await review(ctx, d.get("reasons"))
     restaurant = re.fullmatch(r"menu (r[0-9]{3})", t)
-    if restaurant or t in ("menu", "browse menus", "restaurants"):
+    if restaurant or t in (
+        "menu",
+        "browse menus",
+        "restaurants",
+        "show restaurants",
+        "browse restaurants",
+        "other restaurants",
+        "show other restaurants",
+    ):
         state.pop("options", None)
         if not items:
             state.clear()
         current = items[0]["restaurant_id"] if items else None
-        rid = restaurant[1].upper() if restaurant else current
+        rid = (
+            restaurant[1].upper() if restaurant else (current if t == "menu" else None)
+        )
+        limit = tighter_limit(ctx.budget, state.get("limit"))
         if not rid:
-            found = await tool("search_restaurants")
+            found = await tool(
+                "search_restaurants",
+                diet=state.get("diet"),
+                exclude_allergens=state.get("exclusions", []),
+                max_price=limit,
+            )
             places = [
-                {k: r[k] for k in ("id", "name", "rating", "cuisine")}
+                {
+                    **{k: r[k] for k in ("id", "name", "rating", "cuisine")},
+                    "current": r["id"] == current,
+                }
                 for r in found["restaurants"]
             ]
+            message = "Choose an open restaurant."
+            if current:
+                message = f"Your bag is with {bag['restaurant']}. Explore other menus freely. I’ll ask before replacing your bag."
             return answer(
                 "restaurants",
-                "Choose an open restaurant."
-                if places
-                else "No open restaurants match your preferences.",
+                message if places else "No open restaurants match your preferences.",
                 restaurants=places,
             )
-        if current and rid != current:
-            return answer("clarify", "Clear your bag before switching restaurants.")
         menu = await tool("get_menu", restaurant_id=rid)
-        limit = tighter_limit(ctx.budget, state.get("limit"))
+        switching = bool(current and rid != current)
+        subtotal = 0 if switching else bag["total"]
         options = [
             {**d, "restaurant": menu["name"]}
             for d in menu["matches"]
             if c.diet_ok(d, state.get("diet"))
             and not set(state.get("exclusions", [])).intersection(d["allergens"])
-            and (not limit or d["price"] + bag["total"] <= limit)
+            and (not limit or d["price"] + subtotal <= limit)
         ]
         state["options"] = options
+        hint = "Choose a dish."
+        if switching:
+            hint = "Choose a dish to review a switch. Your current bag stays until you confirm."
         return answer(
             "menu",
             menu["name"]
-            + (
-                " · Choose a dish."
-                if options
-                else " · No more dishes fit this bag’s limits."
-            ),
+            + (" · " + hint if options else " · No more dishes fit this bag’s limits."),
+            switching=switching,
             options=options,
         )
     return {"bag": bag}

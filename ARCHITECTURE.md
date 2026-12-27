@@ -42,6 +42,8 @@ The base score is 10 × rating − 0.22 × ETA − price / 75, before query and 
 
 ## Why confirmation lives in code
 
+Users can browse other menus while keeping a single-restaurant bag. For dishes at the current restaurant the budget covers the combined total. For a different restaurant it covers the replacement alone. Choosing that dish creates a five-minute switch prompt containing the original item IDs and quantities. On consent, `update_cart` checks that snapshot under the write lock and validates the replacement before writing. A stale or invalid switch leaves the bag intact. The new checkout preview needs its own approval.
+
 Preview stores a random ID with the caller, exact items, address, total, ETA and expiry. Any cart edit or later preview invalidates it. Placement acquires a SQLite write transaction, verifies the current quote and recomputed bill, records the order, then clears cart and quote atomically. Two simultaneous attempts have one winner. Genie asks twice above ₹2,000. An external assistant supplies a second-confirmation flag, so the service cannot independently verify the human conversation. A real payment product would need a separate trusted approval surface.
 
 The lifecycle derives from the timestamp. Each simulated minute takes three seconds by default. Acceptance occurs at minute one, preparation at three, dispatch at the longest prep time and delivery at ETA. Cancellation is allowed through acceptance. Set SECONDS_PER_MINUTE to a positive number to change the demo speed.

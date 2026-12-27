@@ -28,11 +28,19 @@ export type Cart = {
   eta_minutes: number;
 };
 export type Order = Cart & { order_id: string; status: string };
+export type Restaurant = {
+  id: string;
+  name: string;
+  cuisine: string;
+  rating: number;
+  current?: boolean;
+};
 export type Reply = {
   action: string;
   message: string;
   options?: Dish[];
-  restaurants?: { id: string; name: string; cuisine: string; rating: number }[];
+  restaurants?: Restaurant[];
+  switching?: boolean;
   steps?: string[];
   model?: string;
   reasons?: string[];

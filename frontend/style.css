@@ -154,11 +154,65 @@ p,
 small {
   color: var(--muted);
 }
+.nearby {
+  margin-top: 18px;
+  text-align: left;
+}
+.nearby h2 {
+  font-size: 16px;
+}
+.nearby .link {
+  color: #276441;
+  padding-right: 0;
+}
+.places {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 5px;
+}
+.places button {
+  border-radius: 15px;
+  text-align: left;
+  padding: 12px;
+  font-size: 14px;
+  background: #edf6e3;
+}
+.places button:hover,
+.bot .choice.current {
+  background: #e0f4cb;
+  border-color: #80aa58;
+}
+.places span {
+  display: block;
+  color: #416348;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.switchActions button:first-child {
+  background: var(--lime);
+}
+@media (max-width: 550px) {
+  .places {
+    grid-template-columns: 1fr;
+  }
+  .places button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 12px;
+  }
+  .places span {
+    margin: 0;
+    text-align: right;
+  }
+}
 #ideas {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  margin-top: 32px;
+  margin-top: 18px;
 }
 #ideas button {
   text-align: left;

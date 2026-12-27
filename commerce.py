@@ -285,10 +285,29 @@ def bill(p, cart):
     )
 
 
-def edit(uid, dish_id=None, quantity=1, mode="add", replace_id=None, max_total=None):
+def edit(
+    uid,
+    dish_id=None,
+    quantity=1,
+    mode="add",
+    replace_id=None,
+    max_total=None,
+    replace_cart=None,
+):
     with db(True) as c:
         p, cart, _ = account(c, uid)
-        if mode == "clear":
+        if replace_cart is not None:
+            # Compare and replace under the same write lock. Never clear first.
+            if not cart or cart != replace_cart:
+                raise Problem(
+                    "Your bag changed. Review it before switching restaurants."
+                )
+            if mode != "set" or replace_id is not None or quantity < 1:
+                raise Problem(
+                    "Choose a single replacement dish with a positive quantity."
+                )
+            cart = {dish_id: quantity}
+        elif mode == "clear":
             cart = {}
         else:
             if replace_id:

@@ -475,10 +475,126 @@ def test_profile_budget_covers_existing_bag_in_menu_and_search(client):
     options = ask("menu R109")["options"]
     n = next(i for i, d in enumerate(options, 1) if d["price"] == 92)
     assert ask(f"option {n}")["cart"]["total"] == 92
-    for text in ("browse menus", "show me pani puri"):
+    assert len(ask("browse menus")["restaurants"]) > 1
+    for text in ("menu", "menu R109", "show me pani puri"):
         result = ask(text)
         assert all(d["price"] * d["quantity"] <= 88 for d in result.get("options", []))
         assert client.get("/api/cart", headers=headers).json()["total"] == 92
+
+
+def test_restaurant_switch(client):
+    headers = token(client, diet="veg", allergens=["peanut"], budget=500)
+
+    def ask(text):
+        result = (
+            client.post("/api/chat", headers=headers, json={"text": text})
+            .raise_for_status()
+            .json()
+        )
+        assert result["steps"] == ["commands"]
+        return result
+
+    def cart():
+        return client.get("/api/cart", headers=headers).json()
+
+    places = ask("Browse menus")["restaurants"]
+    first, second = [r["id"] for r in places[:2]]
+    ask("menu " + first)
+    ask("option 1")
+    assert not ask("menu")["switching"]
+    ask("option 2")
+    original = cart()
+    assert len(original["items"]) == 2
+    choices = ask("Browse menus")["restaurants"]
+    assert {r["id"] for r in choices} == {r["id"] for r in places}
+    assert [r["id"] for r in choices if r["current"]] == [first]
+    assert ask("yes")["action"] == "clarify"
+
+    def request_switch():
+        other = ask("menu " + second)
+        assert other["switching"]
+        assert all(
+            d["veg_type"] == "veg" and "peanut" not in d["allergens"]
+            for d in other["options"]
+        )
+        prompt = ask("option 1")
+        assert prompt["action"] == "switch" and prompt["trace"] == ["view_cart"]
+        assert cart() == original
+        return other["options"][0]
+
+    request_switch()
+    assert ask("Keep my bag")["action"] == "declined"
+    assert ask("switch restaurant")["action"] == "clarify"
+    assert cart() == original
+    selected = request_switch()
+    preview = ask("switch restaurant")
+    assert preview["action"] == "preview"
+    assert preview["trace"] == ["update_cart", "preview_order"]
+    assert [d["id"] for d in cart()["items"]] == [selected["id"]]
+    assert client.get("/api/orders", headers=headers).json() == []
+    assert ask("yes")["action"] == "placed"
+
+
+def test_switch_rechecks_bag_and_replacement_budget(client):
+    headers = token(client, budget=180)
+
+    def ask(text):
+        return (
+            client.post("/api/chat", headers=headers, json={"text": text})
+            .raise_for_status()
+            .json()
+        )
+
+    options = ask("menu R109")["options"]
+    n = next(i for i, d in enumerate(options, 1) if d["price"] == 92)
+    ask(f"option {n}")
+    other = next(
+        r
+        for r in ask("restaurants")["restaurants"]
+        if r["id"] != "R109"
+        and any(
+            88 < d["price"] <= 180 for d in c.menus[r["id"]] if d["veg_type"] == "veg"
+        )
+    )
+    new = ask("menu " + other["id"])["options"]
+    selected = next(i for i, d in enumerate(new, 1) if 88 < d["price"] <= 180)
+    assert ask(f"option {selected}")["action"] == "switch"
+    client.delete("/api/cart", headers=headers).raise_for_status()
+    assert ask("yes")["action"] == "refused"
+    assert client.get("/api/cart", headers=headers).json()["items"] == []
+    assert client.get("/api/orders", headers=headers).json() == []
+
+
+def test_failed_switch_is_atomic(client):
+    headers = token(client, budget=500)
+    previous = (
+        client.post("/api/cart", headers=headers, json={"dish_id": "D0001"})
+        .raise_for_status()
+        .json()
+    )
+    result = (
+        client.post(
+            "/mcp",
+            headers={**headers, "Accept": "application/json, text/event-stream"},
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {
+                    "name": "update_cart",
+                    "arguments": {
+                        "dish_id": "D0001",
+                        "quantity": 2,
+                        "replace_cart": {"D0001": 1},
+                    },
+                },
+            },
+        )
+        .raise_for_status()
+        .json()["result"]
+    )
+    assert result["isError"]
+    assert client.get("/api/cart", headers=headers).json() == previous
 
 
 def test_inference_failure_keeps_lexical_results(monkeypatch):

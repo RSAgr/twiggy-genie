@@ -173,9 +173,18 @@ def update_cart(
     quantity: Annotated[int, Field(strict=True, ge=0, le=50)],
     replace_id: str | None = None,
     max_total: int | None = None,
+    replace_cart: dict[str, int] | None = None,
 ) -> c.Cart:
-    """Set quantity, use zero to remove, or replace an existing replace_id atomically with dish_id."""
-    return c.edit(owner(ctx), dish_id, quantity, "set", replace_id, max_total)
+    """Set quantity, remove with zero, or swap one replace_id. For a confirmed restaurant switch only, pass replace_cart with all current dish IDs mapped to their quantities. Replaces the entire bag atomically if unchanged."""
+    return c.edit(
+        owner(ctx),
+        dish_id,
+        quantity,
+        "set",
+        replace_id,
+        max_total,
+        replace_cart=replace_cart,
+    )
 
 
 @mcp.tool()
