@@ -378,28 +378,6 @@ def health():
 dist = s.ROOT / "frontend" / "dist"
 
 
-@app.get("/studio", include_in_schema=False)
-@app.get("/studio/manual", include_in_schema=False)
-def studio(request: Request):
-    page = s.ROOT / "studio.html"
-    guided = s.ROOT.parent / "Twiggy Voice Studio.html"
-    if request.url.path == "/studio" and guided.is_file():
-        page = guided
-    if (
-        request.url.hostname not in {"127.0.0.1", "localhost", "::1"}
-        or not page.is_file()
-    ):
-        raise HTTPException(404)
-    return FileResponse(
-        page,
-        headers={
-            "Cache-Control": "no-store",
-            "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-            "Permissions-Policy": "camera=(), microphone=(self), display-capture=(self)",
-        },
-    )
-
-
 @app.get("/")
 def index():
     if not (dist / "index.html").exists():
